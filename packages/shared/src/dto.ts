@@ -17,7 +17,7 @@ export interface Me {
   organization: { id: string; name: string; emergencyPhone: string | null };
   role: Role;
   /** Nur Mieter: ihre aktuellen Wohnungen */
-  tenancies: Array<{ id: string; unitId: string; unitLabel: string; buildingId: string; buildingName: string; address: string }>;
+  tenancies: Array<{ id: string; unitId: string; unitLabel: string; unitFloor: number | null; buildingId: string; buildingName: string; address: string }>;
   csrfToken: string;
 }
 
@@ -69,7 +69,7 @@ export interface CommentDTO {
   body: string;
   visibility: CommentVisibility;
   createdAt: string;
-  /** Für Mieter: „Hausverwaltung“, „Sie“ oder „Nachbar:in“ – nie ein fremder Name */
+  /** Für Mieter: Name der Ansprechperson der Verwaltung, „Sie“ oder „Nachbar:in“ – nie der Name anderer Mieter */
   author: { id: string | null; name: string; isStaff: boolean; isMine: boolean };
 }
 

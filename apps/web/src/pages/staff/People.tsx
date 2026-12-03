@@ -1,0 +1,122 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ROLE_LABEL, type MemberDTO, type Role } from '@hauslotse/shared';
+import { api, fieldErrors } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { relTime } from '../../lib/format';
+import { Avatar } from '../../App';
+import { Empty, ErrorBox, Field, Loading, Modal, Seg, useConfirm, useToast } from '../../ui';
+
+export function PeoplePage() {
+  const { me } = useAuth();
+  const isAdmin = me!.role === 'admin';
+  const [scope, setScope] = useState<'staff' | 'tenant'>('tenant');
+  const [filter, setFilter] = useState('');
+  const [creating, setCreating] = useState(false);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const q = useQuery({ queryKey: ['members', scope], queryFn: () => api.get<MemberDTO[]>(`/api/members?role=${scope}`) });
+  const upd = useMutation({
+    mutationFn: ({ userId, ...body }: { userId: string; role?: Role; active?: boolean }) => api.patch(`/api/members/${userId}`, body),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['members'] }); toast('Gespeichert'); },
+    onError: (e) => toast((e as Error).message, 'error'),
+  });
+  const list = (q.data ?? []).filter((m) => !filter || `${m.name} ${m.email} ${m.units.map((u) => `${u.unitLabel} ${u.buildingName}`).join(' ')}`.toLowerCase().includes(filter.toLowerCase()));
+
+  return (
+    <div className="page">
+      <div className="page__head">
+        <div><h1>Nutzer</h1><p className="muted">Mieter:innen kommen per Einladungscode ins Portal (Haus → Wohnung → Einladen). Mitarbeiter legt die Administration an.</p></div>
+        {isAdmin && scope === 'staff' && <button className="btn btn--primary" onClick={() => setCreating(true)}>+ Mitarbeiter:in</button>}
+      </div>
+      <div className="filters">
+        <Seg value={scope} onChange={setScope} options={[{ value: 'tenant', label: '👥 Mieter:innen' }, { value: 'staff', label: '🧑‍💼 Team' }]} />
+        <input className="input input--sm" style={{ maxWidth: 280 }} placeholder="Name, E-Mail, Wohnung" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Nutzer filtern" />
+      </div>
+      {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : list.length === 0 ? (
+        <div className="card"><Empty icon="👥" title="Keine Einträge">{scope === 'tenant' ? 'Laden Sie Mieter:innen über die Wohnungsliste eines Hauses ein.' : ''}</Empty></div>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Name</th><th>{scope === 'tenant' ? 'Wohnung' : 'Rolle'}</th><th>Kontakt</th><th>Zuletzt aktiv</th><th /></tr></thead>
+            <tbody>
+              {list.map((m) => {
+                const self = m.userId === me!.user.id;
+                return (
+                  <tr key={m.userId} style={{ opacity: m.active ? 1 : 0.55 }}>
+                    <td><div className="row" style={{ gap: 10 }}><Avatar name={m.name} /><div><b>{m.name}</b>{self && <span className="subtle"> (Sie)</span>}{!m.active && <div className="badge">deaktiviert</div>}</div></div></td>
+                    <td>
+                      {scope === 'tenant'
+                        ? m.units.length ? m.units.map((u) => <div key={u.unitId}>{u.unitLabel} <span className="subtle">· {u.buildingName}</span></div>) : <span className="subtle">ausgezogen</span>
+                        : isAdmin && !self ? (
+                          <select className="select select--sm" style={{ width: 'auto' }} value={m.role} onChange={(e) => upd.mutate({ userId: m.userId, role: e.target.value as Role })} aria-label={`Rolle von ${m.name}`}>
+                            <option value="admin">{ROLE_LABEL.admin}</option><option value="manager">{ROLE_LABEL.manager}</option><option value="caretaker">{ROLE_LABEL.caretaker}</option>
+                          </select>
+                        ) : ROLE_LABEL[m.role]}
+                    </td>
+                    <td className="subtle"><a href={`mailto:${m.email}`}>{m.email}</a>{m.phone && <div><a href={`tel:${m.phone}`}>{m.phone}</a></div>}</td>
+                    <td className="subtle nowrap">{m.lastLoginAt ? relTime(m.lastLoginAt) : 'nie'}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      {isAdmin && !self && (m.active
+                        ? <button className="btn btn--sm btn--ghost" onClick={() => confirm(`Zugang von ${m.name} sperren? Alle Sitzungen werden sofort beendet.`) && upd.mutate({ userId: m.userId, active: false })}>Sperren</button>
+                        : <button className="btn btn--sm" onClick={() => upd.mutate({ userId: m.userId, active: true })}>Entsperren</button>)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="card card--flat" style={{ marginTop: 18 }}>
+        <h3>Rollen im Überblick</h3>
+        <dl className="dl" style={{ marginTop: 10 }}>
+          <dt>{ROLE_LABEL.admin}</dt><dd>Alles, inkl. Team, Löschen, Protokoll</dd>
+          <dt>{ROLE_LABEL.manager}</dt><dd>Häuser, Wohnungen, Einladungen, Tickets, Pinnwand</dd>
+          <dt>{ROLE_LABEL.caretaker}</dt><dd>Tickets sehen, bearbeiten, kommentieren – keine Stammdaten</dd>
+          <dt>{ROLE_LABEL.tenant}</dt><dd>Nur eigene Wohnung, eigene Meldungen und öffentliche Infos des eigenen Hauses</dd>
+        </dl>
+      </div>
+      {creating && <CreateStaff onClose={() => setCreating(false)} />}
+    </div>
+  );
+}
+
+function CreateStaff({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [f, setF] = useState({ name: '', email: '', role: 'manager', password: '' });
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const gen = () => {
+    const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const r = crypto.getRandomValues(new Uint32Array(14));
+    setF((x) => ({ ...x, password: Array.from(r, (n) => a[n % a.length]).join('') + '-7' }));
+  };
+  const m = useMutation({
+    mutationFn: () => api.post('/api/members', f),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['members'] }); toast(`${f.name} angelegt – Startpasswort sicher übergeben`); onClose(); },
+    onError: (e) => { setErrs(fieldErrors(e)); toast((e as Error).message, 'error'); },
+  });
+  const submit = (e: FormEvent) => { e.preventDefault(); m.mutate(); };
+  return (
+    <Modal title="Mitarbeiter:in anlegen" onClose={onClose} footer={<><button className="btn btn--ghost" onClick={onClose}>Abbrechen</button><button className="btn btn--primary" form="staff-form" disabled={m.isPending}>Anlegen</button></>}>
+      <form id="staff-form" className="stack" onSubmit={submit}>
+        <Field label="Name" error={errs.name}>{(id) => <input id={id} className="input" value={f.name} onChange={set('name')} required />}</Field>
+        <Field label="E-Mail" error={errs.email}>{(id) => <input id={id} className="input" type="email" value={f.email} onChange={set('email')} required autoComplete="off" />}</Field>
+        <Field label="Rolle">{(id) => (
+          <select id={id} className="select" value={f.role} onChange={set('role')}>
+            <option value="manager">{ROLE_LABEL.manager}</option><option value="caretaker">{ROLE_LABEL.caretaker}</option><option value="admin">{ROLE_LABEL.admin}</option>
+          </select>
+        )}</Field>
+        <Field label="Startpasswort" hint="Persönlich übergeben; kann danach im Profil geändert werden." error={errs.password}>{(id) => (
+          <div className="row" style={{ gap: 8 }}>
+            <input id={id} className="input mono" value={f.password} onChange={set('password')} required minLength={10} autoComplete="new-password" />
+            <button type="button" className="btn" onClick={gen}>Erzeugen</button>
+          </div>
+        )}</Field>
+      </form>
+    </Modal>
+  );
+}

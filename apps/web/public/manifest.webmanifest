@@ -1,0 +1,11 @@
+{
+  "name": "Hauslotse",
+  "short_name": "Hauslotse",
+  "description": "Schäden melden, Hausinfos und digitaler Zwilling",
+  "lang": "de",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#efece6",
+  "theme_color": "#efece6",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

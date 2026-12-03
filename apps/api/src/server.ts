@@ -148,9 +148,19 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   // ---------------------------------------------------------------- Frontend ausliefern (Produktion)
   const dist = config.WEB_DIST ? resolve(config.WEB_DIST) : null;
   if (dist && existsSync(dist)) {
-    await app.register(fastifyStatic, { root: dist, wildcard: false, maxAge: '1h' });
+    await app.register(fastifyStatic, {
+      root: dist,
+      wildcard: true, // neue Build-Dateien ohne Neustart ausliefern
+      cacheControl: false, // eigene Header unten
+      setHeaders: (res, path) => {
+        // Gehashte Bundles dürfen ewig gecacht werden; index.html & Service Worker nie
+        if (/[\\/]assets[\\/]/.test(path)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        else res.setHeader('Cache-Control', 'no-cache');
+      },
+    });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found' });
+      if (req.url.startsWith('/assets/') || req.method !== 'GET') return reply.status(404).send('Not found');
       return reply.header('Cache-Control', 'no-cache').sendFile('index.html');
     });
   }

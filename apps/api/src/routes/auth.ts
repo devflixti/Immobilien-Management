@@ -46,7 +46,7 @@ export async function loadMe(tx: Tx, a: AuthInfo): Promise<Me> {
   const tenancies =
     a.role === 'tenant'
       ? await tx`
-        select t.id, t.unit_id, u.label, b.id as building_id, b.name, b.street, b.house_number, b.postal_code, b.city
+        select t.id, t.unit_id, u.label, u.floor, b.id as building_id, b.name, b.street, b.house_number, b.postal_code, b.city
         from tenancies t join units u on u.id = t.unit_id join buildings b on b.id = u.building_id
         where t.user_id = ${a.userId} and t.start_date <= current_date and (t.end_date is null or t.end_date > current_date)
         order by b.name, u.label`
@@ -59,6 +59,7 @@ export async function loadMe(tx: Tx, a: AuthInfo): Promise<Me> {
       id: t.id,
       unitId: t.unit_id,
       unitLabel: t.label,
+      unitFloor: t.floor ?? null,
       buildingId: t.building_id,
       buildingName: t.name,
       address: `${t.street} ${t.house_number}, ${t.postal_code} ${t.city}`,

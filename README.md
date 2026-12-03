@@ -1,0 +1,125 @@
+# 🏠 Hauslotse
+
+**Das Mieterportal für Hausverwaltungen:** Mieter melden Schäden per Handyfoto, die Verwaltung bearbeitet sie an einem Ort und bündelt Handwerkertermine über Häuser hinweg. Zu jedem Haus gibt es einen digitalen 3D-Zwilling mit Umgebung und Sonnenstand.
+
+<p>
+  <img src="docs/screenshots/cockpit.webp" width="64%" alt="Verwaltungs-Cockpit mit Synergie-Radar">
+  <img src="docs/screenshots/mieter-start.webp" width="30%" alt="Mieter-Startseite auf dem Handy">
+</p>
+
+> **Status:** v0.1, lauffähig und getestet. Was als Nächstes kommt, steht im **[Fahrplan (ROADMAP.md)](ROADMAP.md)**.
+
+---
+
+## Was kann Hauslotse?
+
+### Für Mieter:innen (Handy, als App installierbar)
+- **Schaden melden in 3 Schritten:** wo (eigene Wohnung oder Treppenhaus, Hof, Keller …) → was (Gewerk) → Foto und Beschreibung. Die Kamera öffnet sich direkt.
+- **Notfall-Hinweise:** Bei Wasser, Gas oder Strom erscheint sofort die Notdienstnummer.
+- **Status verfolgen:** eingegangen → bekannt → Termin → erledigt, mit Nachrichten der Verwaltung.
+- **„Im Haus bekannt“:** Schäden, die die Verwaltung veröffentlicht hat, sehen alle im Haus, *ohne* zu erfahren, wer gemeldet hat. Mit **„Betrifft mich auch“** statt einer Doppelmeldung.
+- **Pinnwand:** Infos, Termine, Warnungen und **Sammeltermine** („Sanitärfirma kommt am … – noch 12 Tage zum Melden“).
+- **Das eigene Haus in 3D** mit Sonnenstand für jeden Tag des Jahres.
+
+### Für die Verwaltung (Desktop)
+- **Cockpit:** offene Tickets, Notfälle, überfällige Tickets, Ø Reaktionszeit, Tickets nach Gewerk und Haus.
+- **⚡ Synergie-Radar:** erkennt gleiche Gewerke in nahen Häusern (z. B. „3 × Sanitär in 2 Häusern im Umkreis von 3 km“). Ein Klick legt den Sammeltermin an. Eine Anfahrt statt drei.
+- **Ticket-Eingang** mit Filtern und Suche. Pro Ticket: Status, Priorität, Zuständigkeit, Handwerker, Termin, Kosten, interne Notiz und Kommentare in drei Stufen (*intern*, *an Meldende*, *an alle im Haus*).
+- **Öffentlich machen:** neutralen Titel formulieren, Fotos auswählen, fertig. Alle Mieter des Hauses werden informiert.
+- **Häuser per Adressliste importieren** (CSV, Excel kopieren & einfügen oder einfach Adressen untereinander). Koordinaten und 3D-Umgebung kommen automatisch aus OpenStreetMap.
+- **Wohnungen generieren** („4 Etagen × 2“) und **Einladungsbriefe mit QR-Code** drucken. Der Mieter scannt, legt ein Passwort fest und ist mit seiner Wohnung verknüpft.
+- **Auszug** mit einem Klick: Der Zugriff endet sofort, die Historie bleibt.
+- **Team & Rollen** (Admin, Verwalter:in, Hausmeister:in), **Protokoll** und **DSGVO-Export**.
+
+<p>
+  <img src="docs/screenshots/ticket-verwaltung.webp" width="49%" alt="Ticket-Detail der Verwaltung">
+  <img src="docs/screenshots/einladungsbrief.webp" width="49%" alt="Einladungsbrief mit QR-Code">
+</p>
+<p>
+  <img src="docs/screenshots/zwilling.webp" width="64%" alt="Digitaler Zwilling mit Ticket-Pins">
+  <img src="docs/screenshots/mieter-oeffentliches-ticket.webp" width="30%" alt="Öffentliches Ticket aus Mietersicht">
+</p>
+
+## 🔒 Sicherheit in einem Satz
+
+Die **Datenbank selbst** (PostgreSQL Row-Level-Security) verhindert, dass Daten zwischen Verwaltungen, Häusern oder Mietern vermischt werden. Mieter können die Ticket-Tabellen nicht einmal lesen, sondern nur maskierte Sichten. 28 automatische Sicherheitstests prüfen das bei jedem Lauf. Details: **[docs/SICHERHEIT.md](docs/SICHERHEIT.md)**.
+
+---
+
+## Schnellstart (lokal)
+
+Voraussetzungen: Node.js 22, pnpm 10 und PostgreSQL 16 auf `localhost:5432` mit Superuser `postgres`.
+
+```bash
+pnpm install
+```
+
+```bash
+createdb -h localhost -U postgres hl_dev
+```
+
+```bash
+pnpm db:migrate
+```
+
+```bash
+pnpm db:seed
+```
+
+```bash
+pnpm dev
+```
+
+Danach **http://localhost:5173** öffnen. Für alle Demo-Konten gilt das Passwort `Demo-Passwort-2026`:
+
+| Rolle | E-Mail |
+|---|---|
+| Admin | `admin@demo.hauslotse.de` |
+| Verwalterin | `verwaltung@demo.hauslotse.de` |
+| Hausmeister | `hausmeister@demo.hauslotse.de` |
+| Mieterin (Haus Hauptstraße, WE 04) | `mieterin@demo.hauslotse.de` |
+
+Der Seed gibt außerdem einen **Einladungscode** aus. Damit lässt sich die Registrierung als neue Mieterin durchspielen. Am besten zwei Browserfenster nebeneinander öffnen, eines als Verwaltung, eines als Mieterin.
+
+Tests (benötigen einen Postgres-Superuser, legen die Datenbank `hl_test` an):
+
+```bash
+pnpm test
+```
+
+## Betrieb auf einem Server
+
+Ein kleiner Server in Deutschland (z. B. Hetzner CX22, ca. 5 €/Monat) reicht für Hunderte Häuser. Caddy besorgt das HTTPS-Zertifikat automatisch, die Datenbank wird täglich gesichert.
+
+```bash
+cp .env.example .env
+```
+
+In `.env` müssen die Domain und zwei starke Passwörter gesetzt werden. Danach starten:
+
+```bash
+docker compose up -d --build
+```
+
+Beim ersten Aufruf der Domain führt das Portal durch die **Ersteinrichtung**: Verwaltung und Admin-Konto anlegen. Alternativ lassen sich Demo-Daten laden:
+
+```bash
+docker compose exec app node --import tsx src/seed.ts
+```
+
+Vor dem Echtbetrieb die **Checkliste in [docs/SICHERHEIT.md](docs/SICHERHEIT.md#4-betrieb--checkliste-vor-dem-echtbetrieb)** abarbeiten.
+
+## Aufbau
+
+| Pfad | Inhalt |
+|---|---|
+| `apps/api` | Fastify-API, Migrationen (Schema, RLS, Rollen), Dienste (Bilder, OSM, Synergie), Tests |
+| `apps/web` | React-PWA: Mieter-App und Verwaltungs-Cockpit |
+| `packages/shared` | gemeinsame Typen, Validierung, Kategorien und Status |
+| `packages/twin` | digitaler Zwilling (three.js), entstanden aus dem Artefakt „Haus Hauptstraße“ |
+
+Mehr dazu in **[docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)**.
+
+## Lizenzhinweise
+
+Kartendaten und Gebäudeumrisse © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL). Der Hinweis wird im Zwilling angezeigt.

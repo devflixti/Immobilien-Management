@@ -1,0 +1,11 @@
+{
+  "name": "@hauslotse/twin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Digitaler Zwilling: Sonnenstand, Georeferenz, OSM-Umgebung und 3D-Szene (aus dem Artefakt „Haus Hauptstraße“ übernommen)",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": { ".": "./src/index.js" },
+  "peerDependencies": { "three": ">=0.170.0" }
+}

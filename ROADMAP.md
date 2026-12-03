@@ -1,0 +1,124 @@
+# Hauslotse – Fahrplan
+
+> Lebendes Dokument. Ganz oben steht immer, **wo wir gerade sind** und **was als Nächstes kommt**.
+> Legende: ✅ fertig · 🚧 in Arbeit · ⏭️ als Nächstes · 💡 Idee/Backlog
+
+---
+
+## 📍 Stand heute (Dezember 2026)
+
+**Fertig ist ein lauffähiges Produkt (v0.1):** Mieter melden Schäden mit Foto, die Verwaltung bearbeitet, kommentiert und veröffentlicht sie. Dazu kommen Pinnwand mit Sammelterminen, Synergie-Radar, digitaler Zwilling je Haus, Adress-Import, Einladungsbriefe mit QR-Code, Nutzerverwaltung, Protokoll und DSGVO-Export.
+Die Mandantentrennung ist in der Datenbank verankert und mit 33 automatischen Tests abgesichert.
+
+**Als Nächstes (Phase 2 – „Pilot-reif“):** E-Mail-Benachrichtigungen, Passwort vergessen, CI-Pipeline und ein Pilotbetrieb mit 1–2 echten Häusern.
+
+---
+
+## Phase 0 – Fundament ✅
+
+- ✅ Monorepo (pnpm): `apps/api`, `apps/web`, `packages/shared`, `packages/twin`
+- ✅ TypeScript strikt, gemeinsame Typen & Validierung (zod) für Server und Client
+- ✅ PostgreSQL 16 mit Migrationen
+- ✅ Docker-Image, `docker-compose.yml` mit Caddy (automatisches HTTPS) und täglichen Backups
+- ✅ Demo-Daten (`pnpm db:seed`)
+
+## Phase 1 – MVP ✅
+
+### Sicherheit & Konten
+- ✅ Row-Level-Security: Jede Abfrage läuft in einer Rolle (`hl_anon`/`hl_tenant`/`hl_staff`) mit Org- und Nutzerkontext. Fehler im Code können keine fremden Daten liefern.
+- ✅ Mieter lesen Tickets nur über maskierende Views. Die Melder fremder Tickets sind technisch nicht abrufbar.
+- ✅ Argon2id-Passwörter, serverseitige Sitzungen (httpOnly-Cookie, widerrufbar), CSRF-Schutz, Rate-Limits, Login-Sperre
+- ✅ Einmal-Einladungscodes (nur Hash gespeichert, 30 Tage gültig) mit QR-Brief zum Drucken
+- ✅ Rollen: Admin, Verwalter:in, Hausmeister:in, Mieter:in
+- ✅ Auszug beenden: Zugriff endet sofort, Historie bleibt für die Verwaltung erhalten
+- ✅ Protokoll (Audit-Log) und DSGVO-Datenexport für jede:n Nutzer:in
+
+### Häuser & Wohnungen
+- ✅ Häuser anlegen oder per Adressliste importieren (CSV, Excel-Copy-Paste, Freitext)
+- ✅ Automatische Geokodierung + OSM-Umgebung im Hintergrund
+- ✅ Wohnungen generieren („4 Etagen × 2“ → WE 01 … WE 08)
+
+### Ticketing
+- ✅ Melde-Assistent für Mieter (Handy): Ort (Wohnung oder Gemeinschaftsfläche) → Gewerk → Fotos & Details
+- ✅ Kamera direkt aus dem Browser, Bilder werden vor dem Upload verkleinert
+- ✅ Server entfernt EXIF/GPS-Daten und kodiert jedes Foto neu (WebP + Vorschaubild)
+- ✅ Notfall-Hinweise (Wasser, Gas, Strom) mit Notdienst-Nummer
+- ✅ Doppelmeldungen vermeiden: Beim Melden werden bekannte Schäden im Haus angezeigt
+- ✅ Status-Workflow, Priorität, Zuständigkeit, Handwerker, Termin, Fälligkeit, Kosten, interne Notiz
+- ✅ Drei Sichtbarkeiten für Kommentare: intern / an Meldende / an alle Mieter des Hauses
+- ✅ **Öffentliche Tickets**: Die Verwaltung formuliert einen neutralen Titel, wählt Fotos aus, und alle Mieter des Hauses sehen „bekannt – wird bearbeitet“. Der Melder bleibt anonym.
+- ✅ „Betrifft mich auch“: Mieter zeigen Betroffenheit an, ohne ein Doppelticket anzulegen
+- ✅ Verlauf/Timeline pro Ticket, In-App-Benachrichtigungen
+
+### Pinnwand & Synergien
+- ✅ Beiträge für ein, mehrere oder alle Häuser: Info, Termin, Warnung, **Sammeltermin**
+- ✅ Sammeltermin: „Firma X kommt am … – habt ihr auch Schäden?“ mit Countdown. Mieter melden direkt dazu, die Verwaltung exportiert die Liste als CSV für den Handwerker.
+- ✅ **Synergie-Radar** im Cockpit: findet offene Tickets desselben Gewerks in nahen Häusern (1/3/10 km) und legt mit einem Klick einen Sammeltermin an
+
+### Digitaler Zwilling
+- ✅ 3D-Modell je Haus aus OpenStreetMap: eigenes Gebäude, Nachbarhäuser, Straßen, Grünflächen, Bäume
+- ✅ Sonnenstand für jedes Datum und jede Uhrzeit, Schatten, Sonnenbahn-Diagramm, Schlüsseltage (Tag-und-Nacht-Gleichen, Sonnenwenden)
+- ✅ Tickets als Pins am Haus, betroffene Etagen eingefärbt
+- ✅ Auch für Mieter (nur eigenes Haus, nur erlaubte Tickets)
+
+### Oberfläche
+- ✅ Mieter-PWA (installierbar, mobil zuerst) und Verwaltungs-Cockpit (Desktop)
+- ✅ Keine externen Schriften oder Tracker (DSGVO), strenge Content-Security-Policy
+
+---
+
+## Phase 2 – Pilot-reif ⏭️ (Ziel: echter Betrieb mit 1–2 Häusern)
+
+| # | Aufgabe | Warum | Aufwand |
+|---|---------|-------|---------|
+| 2.1 | ⏭️ **E-Mail-Versand (SMTP)**: neue Tickets an die Verwaltung, Statusänderungen und Antworten an Mieter, tägliche Zusammenfassung | Ohne Mails wird das Portal vergessen | M |
+| 2.2 | ⏭️ **Passwort vergessen** (Mail-Link, Einmal-Token) und Mitarbeiter-Einladung per Mail statt Startpasswort | Support-Aufwand ↓ | S |
+| 2.3 | ⏭️ **CI** (GitHub Actions): Typecheck, Tests gegen Postgres, Build, Docker-Image | Qualität bei jedem Push | S |
+| 2.4 | ⏭️ **E2E-Tests** (Playwright): Melden → Bearbeiten → Veröffentlichen | Kernablauf abgesichert | M |
+| 2.5 | Web-Push-Benachrichtigungen (PWA) | Mieter erfahren sofort vom Termin | M |
+| 2.6 | Hausmeister:innen nur für zugewiesene Häuser | Größere Verwaltungen | S |
+| 2.7 | Mieter können eigene Meldung zurückziehen oder ergänzen | Weniger Rückfragen | S |
+| 2.8 | Interne Anhänge (Angebote, Rechnungen als PDF) am Ticket | Alles an einem Ort | S |
+| 2.9 | Antwortbausteine („Handwerker ist beauftragt …“) | Schneller antworten | S |
+| 2.10 | Objektspeicher (S3-kompatibel, z. B. Hetzner) statt lokaler Platte | Skalierung, Backups | S |
+| 2.11 | Eigene Nominatim/Overpass-Instanz oder Kontingent-Puffer | OSM-Nutzungsregeln bei vielen Häusern | M |
+| 2.12 | Monitoring (Uptime, Fehler-Tracking, selbst gehostet) | Betriebssicherheit | S |
+| 2.13 | Rechtstexte: Datenschutzerklärung, AVV-Vorlage, Impressum im Portal | Pflicht vor Echtbetrieb | S |
+| 2.14 | Wiederherstellung der Backups regelmäßig testen (Skript) | Backups sind nur so gut wie der Restore | S |
+
+## Phase 3 – „Aha“-Features 💡 (Unterschied zur Konkurrenz)
+
+- 💡 **Handwerker-Portal per Magic-Link**: Der Handwerker sieht nur seine Aufträge mit Fotos, Zugangshinweisen und Erreichbarkeit und meldet „erledigt“ mit Foto zurück. Er braucht keinen Account.
+- 💡 **Wartungsplaner**: wiederkehrende Pflichten pro Haus (Rauchmelder, Heizungswartung, Legionellenprüfung, Spielplatz, Dachrinne), die automatisch Tickets und Aushänge erzeugen
+- 💡 **Sammeltermin-Optimierer**: schlägt Tag und Reihenfolge der Häuser vor (Routenplanung) und berechnet die gesparten Anfahrten
+- 💡 **Kosten-Cockpit**: Kosten pro Haus, Gewerk und Wohnung; Auswertung der Einsparung durch Sammeltermine
+- 💡 **Besonnung pro Wohnung**: Sonnenstunden je Fassade und Etage aus dem Zwilling (Vermietung, Exposé, Photovoltaik-Potenzial)
+- 💡 **Genauere 3D-Gebäude** (LoD2-Daten der Länder) und Wohnungslage im Modell
+- 💡 **KI-Triage**: Gewerk, Dringlichkeit und Rückfragen automatisch aus Foto und Text vorschlagen; Übersetzung für Mieter mit anderer Muttersprache
+- 💡 **Dokumente je Haus/Mieter**: Hausordnung, Nebenkostenabrechnung, Protokolle (Mieter sehen nur Freigegebenes)
+- 💡 **Umfragen & Abstimmungen** („Neue Fahrradständer – welcher Standort?“)
+- 💡 **Zählerstände per Foto** zum Stichtag
+- 💡 **Mehrsprachigkeit** (DE/EN/TR/AR/UK/PL …) für Mieter
+- 💡 **Barrierefreiheit** nach WCAG 2.2 AA, vollständig geprüft
+
+## Phase 4 – Produkt & Vertrieb 💡
+
+- 💡 Selbst-Registrierung für Verwaltungen (mehrere Mandanten auf einer Instanz, Trennung ist schon vorhanden)
+- 💡 Abrechnung (Abo pro Wohneinheit), Testphase, Rechnungen
+- 💡 White-Label: Logo, Farben und eigene Domain je Verwaltung
+- 💡 Schnittstellen zu Verwaltungssoftware (z. B. Domus, Karthago, immoware24, Haufe) für den Stammdaten-Import
+- 💡 Native Apps (Capacitor) für App-Store-Präsenz
+- 💡 Sicherheits-Audit/Pentest durch Dritte, Datenschutz-Folgenabschätzung
+
+---
+
+## Entscheidungen (Architecture Decision Log)
+
+| Datum | Entscheidung | Begründung |
+|-------|-------------|------------|
+| 2026-12 | Mandantentrennung per Postgres-RLS statt nur im Code | Ein vergessenes `WHERE` darf nie zu Datenlecks führen |
+| 2026-12 | Mieter lesen über maskierende Views, keine direkte Tabelle | Anonymität der Melder ist eine Datenbank-Garantie |
+| 2026-12 | Einladungscodes statt offener Registrierung | Die Zuordnung Mieter ↔ Wohnung ist eindeutig und durch die Verwaltung bestätigt |
+| 2026-12 | Ein Container (API liefert die Web-App aus) + Postgres + Caddy | Einfach zu betreiben, günstig (ein kleiner Server reicht für Hunderte Häuser) |
+| 2026-12 | Keine externen Schriften/CDNs, Fotos ohne EXIF | DSGVO und Privatsphäre der Mieter |
+| 2026-12 | Zwilling als eigenes Paket (`packages/twin`) aus dem bestehenden Artefakt | Wiederverwendbar (z. B. Exposé, Website) |

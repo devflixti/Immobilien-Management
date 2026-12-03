@@ -23,7 +23,8 @@ const env = z
     NOMINATIM_URL: z.string().url().default('https://nominatim.openstreetmap.org'),
     OVERPASS_URL: z.string().url().default('https://overpass-api.de/api/interpreter'),
     OSM_USER_AGENT: z.string().default('Hauslotse/0.1 (self-hosted property management)'),
-    TRUST_PROXY: z.coerce.boolean().default(false),
+    /** „true“ hinter Reverse-Proxy (Caddy/Traefik), damit IP & Protokoll stimmen. Achtung: z.coerce.boolean wäre bei "false" true. */
+    TRUST_PROXY: z.enum(['true', 'false', '1', '0']).default('false').transform((v) => v === 'true' || v === '1'),
   })
   .parse(process.env);
 
