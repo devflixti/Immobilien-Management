@@ -28,18 +28,22 @@ flowchart LR
 ```
 apps/
   api/            Fastify 5 + TypeScript (tsx), postgres.js, zod, argon2, sharp
-    migrations/   001_schema · 002_security (Rollen, RLS, Views, auth.*) · 003_notify
-    src/routes/   auth · buildings (inkl. Wohnungen, Einladungen, Import) · tickets · board · members · misc
-    src/services/ images (EXIF-Entfernung) · storage · osm (Nominatim/Overpass → Umgebung) · synergy
-    test/         Sicherheits- und Unit-Tests (vitest, echte Postgres-DB)
+    migrations/   001_schema · 002_security (Rollen, RLS, Views, auth.*) · 003_notify · 004_platform (Betreiber, Onboarding, Outbox, SSO)
+    src/routes/   auth · onboarding (Reset, Team-/Org-Einladung) · sso (OIDC) · platform (Betreiber-Konsole)
+                  buildings (inkl. Wohnungen, Einladungen, Import) · tickets · board · members · misc
+    src/services/ images (EXIF-Entfernung) · storage · osm (Nominatim/Overpass → Umgebung) · synergy · mail (Postausgang + Worker)
+    src/cli.ts    Betreiber-Werkzeug (operator add/remove/list/reset-link)
+    test/         Sicherheits-, Plattform-/SSO- und Unit-Tests (vitest, echte Postgres-DB, OIDC-Testserver)
   web/            React 19, Vite, React Router, TanStack Query – PWA
     src/pages/tenant   Start, Melde-Assistent, Meldungen
     src/pages/staff    Cockpit, Ticket-Eingang, Häuser, Nutzer, Import, Einstellungen
-    src/pages/common   Ticket-Detail, Pinnwand, Zwilling, Login, Einladung, Profil
+    src/pages/common   Ticket-Detail, Pinnwand, Zwilling, Login (+SSO), Einladung, Profil, Reset/Onboarding
+    src/pages/platform Betreiber-Konsole
 packages/
   shared/         Domänen-Konstanten, zod-Schemas, DTO-Typen (Server + Client)
   twin/           Digitaler Zwilling (three.js): Umgebung, Sonnenstand, Schatten, Ticket-Pins
-deploy/Caddyfile
+deploy/           Caddyfile · cloud-init.yaml (Hetzner-Host)
+.github/workflows CI: Tests gegen Postgres → Image nach GHCR
 docker-compose.yml, Dockerfile
 ```
 

@@ -8,5 +8,11 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
-	reverse_proxy app:3000
+	# Test-Server: Mailpit-Postfach (nur mit --profile staging erreichbar, Login per MAILPIT_AUTH)
+	handle /mailpit/* {
+		reverse_proxy mailpit:8025
+	}
+	handle {
+		reverse_proxy app:3000
+	}
 }

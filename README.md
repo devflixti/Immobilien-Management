@@ -29,7 +29,15 @@
 - **Häuser per Adressliste importieren** (CSV, Excel kopieren & einfügen oder einfach Adressen untereinander). Koordinaten und 3D-Umgebung kommen automatisch aus OpenStreetMap.
 - **Wohnungen generieren** („4 Etagen × 2“) und **Einladungsbriefe mit QR-Code** drucken. Der Mieter scannt, legt ein Passwort fest und ist mit seiner Wohnung verknüpft.
 - **Auszug** mit einem Klick: Der Zugriff endet sofort, die Historie bleibt.
-- **Team & Rollen** (Admin, Verwalter:in, Hausmeister:in), **Protokoll** und **DSGVO-Export**.
+- **Team & Rollen** (Admin, Verwalter:in, Hausmeister:in), **Team-Einladung per E-Mail**, **Protokoll** und **DSGVO-Export**.
+- **Firmen-Login (SSO)** mit Microsoft 365, Google Workspace, Keycloak & Co., pro Verwaltung einstellbar ([docs/IDENTITAET.md](docs/IDENTITAET.md)).
+- **E-Mail-Benachrichtigungen** und **Passwort vergessen**.
+
+### Für Sie als Betreiber:in (mehrere Verwaltungen)
+- **Betreiber-Konsole:** Hausverwaltungen per Link einladen, Testphase verlängern, aktivieren, sperren, löschen. Sie sehen **nur Kennzahlen**, keine Tickets oder Mieter.
+- Jede Verwaltung ist ein eigener, in der Datenbank abgeschotteter Mandant. Wer in mehreren Verwaltungen arbeitet, wechselt per Auswahlliste.
+
+<img src="docs/screenshots/betreiber-konsole.webp" alt="Betreiber-Konsole mit zwei Verwaltungen">
 
 <p>
   <img src="docs/screenshots/ticket-verwaltung.webp" width="49%" alt="Ticket-Detail der Verwaltung">
@@ -42,7 +50,7 @@
 
 ## 🔒 Sicherheit in einem Satz
 
-Die **Datenbank selbst** (PostgreSQL Row-Level-Security) verhindert, dass Daten zwischen Verwaltungen, Häusern oder Mietern vermischt werden. Mieter können die Ticket-Tabellen nicht einmal lesen, sondern nur maskierte Sichten. 28 automatische Sicherheitstests prüfen das bei jedem Lauf. Details: **[docs/SICHERHEIT.md](docs/SICHERHEIT.md)**.
+Die **Datenbank selbst** (PostgreSQL Row-Level-Security) verhindert, dass Daten zwischen Verwaltungen, Häusern oder Mietern vermischt werden. Mieter können die Ticket-Tabellen nicht einmal lesen, sondern nur maskierte Sichten. 65 automatische Tests prüfen das bei jedem Push in der CI, auch Plattform und SSO. Details: **[docs/SICHERHEIT.md](docs/SICHERHEIT.md)**.
 
 ---
 
@@ -74,7 +82,8 @@ Danach **http://localhost:5173** öffnen. Für alle Demo-Konten gilt das Passwor
 
 | Rolle | E-Mail |
 |---|---|
-| Admin | `admin@demo.hauslotse.de` |
+| Admin **und Betreiber:in** (Betreiber-Konsole) | `admin@demo.hauslotse.de` |
+| Admin einer zweiten Verwaltung (Testphase) | `chef@elbblick.demo.hauslotse.de` |
 | Verwalterin | `verwaltung@demo.hauslotse.de` |
 | Hausmeister | `hausmeister@demo.hauslotse.de` |
 | Mieterin (Haus Hauptstraße, WE 04) | `mieterin@demo.hauslotse.de` |
@@ -89,25 +98,37 @@ pnpm test
 
 ## Betrieb auf einem Server
 
-Ein kleiner Server in Deutschland (z. B. Hetzner CX22, ca. 5 €/Monat) reicht für Hunderte Häuser. Caddy besorgt das HTTPS-Zertifikat automatisch, die Datenbank wird täglich gesichert.
+So läuft es bei Kund:innen:
+
+- ein kleiner Server in Deutschland (Hetzner CX22, ca. 5 €/Monat)
+- Caddy holt das HTTPS-Zertifikat automatisch
+- die CI liefert fertige Container-Images
+- die Datenbank wird täglich gesichert
+- E-Mails gehen über einen EU-Anbieter
+
+**Schritt für Schritt, inklusive Test-Server mit abgefangenen E-Mails: [docs/BETRIEB.md](docs/BETRIEB.md).**
+
+Kurzform:
 
 ```bash
 cp .env.example .env
 ```
 
-In `.env` müssen die Domain und zwei starke Passwörter gesetzt werden. Danach starten:
+In `.env` setzen Sie die Domain, die Passwörter, `APP_SECRET` und den SMTP-Zugang. Danach starten:
 
 ```bash
-docker compose up -d --build
+docker compose --profile staging up -d
 ```
 
-Beim ersten Aufruf der Domain führt das Portal durch die **Ersteinrichtung**: Verwaltung und Admin-Konto anlegen. Alternativ lassen sich Demo-Daten laden:
+Ohne `--profile staging` gehen die Mails an echte Empfänger, statt im Test-Postfach unter `/mailpit/` zu landen.
+
+Beim ersten Aufruf führt das Portal durch die **Ersteinrichtung**. Wer sie durchführt, wird Betreiber:in. Alternativ lassen sich Demo-Daten laden:
 
 ```bash
 docker compose exec app node --import tsx src/seed.ts
 ```
 
-Vor dem Echtbetrieb die **Checkliste in [docs/SICHERHEIT.md](docs/SICHERHEIT.md#4-betrieb--checkliste-vor-dem-echtbetrieb)** abarbeiten.
+Vor dem Echtbetrieb arbeiten Sie die Checklisten in [docs/BETRIEB.md](docs/BETRIEB.md#10-checkliste-vor-dem-ersten-echten-kunden) und [docs/SICHERHEIT.md](docs/SICHERHEIT.md#4-betrieb--checkliste-vor-dem-echtbetrieb) ab.
 
 ## Aufbau
 

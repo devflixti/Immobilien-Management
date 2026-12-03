@@ -1,9 +1,14 @@
-# Hauslotse – Produktivbetrieb auf einem Server (z. B. Hetzner CX22, Standort Deutschland)
-#   cp .env.example .env   # Werte setzen!
-#   docker compose up -d
-#   docker compose exec app node --import tsx src/seed.ts   # optional: Demo-Daten
+# Hauslotse – Betrieb auf einem Server (z. B. Hetzner CX22, Standort Deutschland)
+#
+#   cp .env.example .env            # Werte setzen!
+#   docker compose up -d            # Produktion (echter SMTP-Versand)
+#   docker compose --profile staging up -d   # Test-Server: E-Mails landen in Mailpit statt beim Empfänger
+#
+#   docker compose exec app node --import tsx src/seed.ts            # optional: Demo-Daten
+#   docker compose exec app node --import tsx src/cli.ts operator list
 #
 # Caddy holt automatisch ein TLS-Zertifikat für DOMAIN (Port 80/443 müssen offen sein).
+# Ausführlich: docs/BETRIEB.md
 
 services:
   db:
@@ -23,8 +28,10 @@ services:
     # bewusst kein Port nach außen
 
   app:
+    # Fertiges Image aus der CI (GitHub Container Registry). Ohne HAUSLOTSE_IMAGE wird lokal gebaut.
+    image: ${HAUSLOTSE_IMAGE:-hauslotse:local}
     build: .
-    image: hauslotse:latest
+    pull_policy: ${PULL_POLICY:-missing}
     restart: unless-stopped
     depends_on:
       db:
@@ -37,6 +44,9 @@ services:
       DATABASE_APP_PASSWORD: ${APP_DB_PASSWORD}
       TRUST_PROXY: "true"
       OSM_USER_AGENT: ${OSM_USER_AGENT:-Hauslotse/0.1 (self-hosted)}
+      APP_SECRET: ${APP_SECRET:?APP_SECRET fehlt (openssl rand -base64 48)}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-Hauslotse <no-reply@localhost>}
     volumes:
       - storage:/data/storage
     expose:
@@ -56,6 +66,19 @@ services:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+
+  # Nur Test-Server (--profile staging): fängt ALLE E-Mails ab, Web-Oberfläche unter https://DOMAIN/mailpit/
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: [staging]
+    restart: unless-stopped
+    environment:
+      MP_WEBROOT: /mailpit/
+      MP_UI_AUTH: ${MAILPIT_AUTH:-}
+      MP_MAX_MESSAGES: 2000
+    expose:
+      - "1025"
+      - "8025"
 
   # Tägliche Datenbanksicherung (7 Tage, 4 Wochen, 6 Monate) ins Volume "backups"
   backup:

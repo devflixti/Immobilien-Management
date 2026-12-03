@@ -7,10 +7,15 @@
 
 ## 📍 Stand heute (Dezember 2026)
 
-**Fertig ist ein lauffähiges Produkt (v0.1):** Mieter melden Schäden mit Foto, die Verwaltung bearbeitet, kommentiert und veröffentlicht sie. Dazu kommen Pinnwand mit Sammelterminen, Synergie-Radar, digitaler Zwilling je Haus, Adress-Import, Einladungsbriefe mit QR-Code, Nutzerverwaltung, Protokoll und DSGVO-Export.
-Die Mandantentrennung ist in der Datenbank verankert und mit 33 automatischen Tests abgesichert.
+**v0.2 – „betreibbar als Plattform“:** Mehrere Hausverwaltungen laufen sauber getrennt auf einer Instanz.
+- Sie als Betreiber:in laden neue Verwaltungen per Link ein (Testphase, Sperren, Löschen) und sehen in der **Betreiber-Konsole** nur Kennzahlen.
+- Verwaltungen laden ihr Team per E-Mail ein oder nutzen ihr **Firmenkonto per SSO** (Microsoft, Google, Keycloak … – jeder OIDC-Anbieter).
+- Passwort-vergessen, E-Mail-Benachrichtigungen (Postausgang mit Wiederholung), CI/CD mit Container-Images und eine Schritt-für-Schritt-Anleitung für den eigenen Server sind fertig.
+- **65 automatische Tests** gegen eine echte Datenbank, inklusive vollständigem SSO-Ablauf.
 
-**Als Nächstes (Phase 2 – „Pilot-reif“):** E-Mail-Benachrichtigungen, Passwort vergessen, CI-Pipeline und ein Pilotbetrieb mit 1–2 echten Häusern.
+Darauf baut v0.1 auf: Mieter melden Schäden mit Foto, die Verwaltung bearbeitet und veröffentlicht sie. Dazu kommen Pinnwand mit Sammelterminen, Synergie-Radar, digitaler Zwilling, Adress-Import und DSGVO-Export.
+
+**Als Nächstes:** Test-Server aufsetzen (Anleitung: [docs/BETRIEB.md](docs/BETRIEB.md)), danach Pilot mit 1–2 echten Häusern. Technisch als Nächstes: Zwei-Faktor-Anmeldung und Passkeys, E2E-Tests, Objektspeicher, Rechtstexte.
 
 ---
 
@@ -67,24 +72,28 @@ Die Mandantentrennung ist in der Datenbank verankert und mit 33 automatischen Te
 
 ---
 
-## Phase 2 – Pilot-reif ⏭️ (Ziel: echter Betrieb mit 1–2 Häusern)
+## Phase 2 – Plattform & Pilot-reif 🚧 (Ziel: echter Betrieb mit 1–2 Häusern)
 
 | # | Aufgabe | Warum | Aufwand |
 |---|---------|-------|---------|
-| 2.1 | ⏭️ **E-Mail-Versand (SMTP)**: neue Tickets an die Verwaltung, Statusänderungen und Antworten an Mieter, tägliche Zusammenfassung | Ohne Mails wird das Portal vergessen | M |
-| 2.2 | ⏭️ **Passwort vergessen** (Mail-Link, Einmal-Token) und Mitarbeiter-Einladung per Mail statt Startpasswort | Support-Aufwand ↓ | S |
-| 2.3 | ⏭️ **CI** (GitHub Actions): Typecheck, Tests gegen Postgres, Build, Docker-Image | Qualität bei jedem Push | S |
-| 2.4 | ⏭️ **E2E-Tests** (Playwright): Melden → Bearbeiten → Veröffentlichen | Kernablauf abgesichert | M |
-| 2.5 | Web-Push-Benachrichtigungen (PWA) | Mieter erfahren sofort vom Termin | M |
-| 2.6 | Hausmeister:innen nur für zugewiesene Häuser | Größere Verwaltungen | S |
-| 2.7 | Mieter können eigene Meldung zurückziehen oder ergänzen | Weniger Rückfragen | S |
-| 2.8 | Interne Anhänge (Angebote, Rechnungen als PDF) am Ticket | Alles an einem Ort | S |
-| 2.9 | Antwortbausteine („Handwerker ist beauftragt …“) | Schneller antworten | S |
-| 2.10 | Objektspeicher (S3-kompatibel, z. B. Hetzner) statt lokaler Platte | Skalierung, Backups | S |
-| 2.11 | Eigene Nominatim/Overpass-Instanz oder Kontingent-Puffer | OSM-Nutzungsregeln bei vielen Häusern | M |
-| 2.12 | Monitoring (Uptime, Fehler-Tracking, selbst gehostet) | Betriebssicherheit | S |
-| 2.13 | Rechtstexte: Datenschutzerklärung, AVV-Vorlage, Impressum im Portal | Pflicht vor Echtbetrieb | S |
-| 2.14 | Wiederherstellung der Backups regelmäßig testen (Skript) | Backups sind nur so gut wie der Restore | S |
+| 2.1 | ✅ **E-Mail-Versand**: transaktionaler Postausgang (Wiederholung, Backoff, Inhalte nach Versand gelöscht), Benachrichtigungen mit Opt-out | Ohne Mails wird das Portal vergessen | M |
+| 2.2 | ✅ **Passwort vergessen** (Einmal-Link, 60 min) und **Team-Einladung per E-Mail** | Support-Aufwand ↓ | S |
+| 2.3 | ✅ **CI/CD** (GitHub Actions): Typecheck, Tests gegen Postgres, Build, Image nach GHCR (`:staging`/`:latest`/`:sha-…`) | Qualität bei jedem Push, reproduzierbare Auslieferung | S |
+| 2.4 | ✅ **Mehrmandanten-Betrieb**: Betreiber-Konsole, Onboarding per Link, Testphase/Sperren/Löschen, Verwaltungs-Wechsler | Mehrere Kunden auf einer Instanz | L |
+| 2.5 | ✅ **SSO per OpenID Connect** pro Verwaltung (Entra, Google, Keycloak, Zitadel, Okta …) | Firmen-Login, MFA-Regeln der Kundin gelten | M |
+| 2.6 | ✅ **Staging-Betrieb**: cloud-init für Hetzner, Mailpit-Testpostfach, Betriebshandbuch | Infrastruktur verstehen, bevor Kunden kommen | S |
+| 2.7 | ⏭️ **Test-Server live schalten** (Hetzner CX22 + Domain) – braucht Ihren Hetzner-Account | Erste echte URL | S |
+| 2.8 | ⏭️ **Zwei-Faktor (TOTP)** für Mitarbeiter-Konten, Pflicht-Option pro Verwaltung | Mitarbeiter-Konten sehen viele Mieterdaten | M |
+| 2.9 | ⏭️ **E2E-Tests** (Playwright) in der CI | Kernabläufe abgesichert | M |
+| 2.10 | ⏭️ Rechtstexte: Datenschutzerklärung, AVV-Vorlage, Impressum im Portal | Pflicht vor Echtbetrieb | S |
+| 2.11 | Offsite-Backup (restic → Storage Box) + Restore-Skript | Backups sind nur so gut wie der Restore | S |
+| 2.12 | Monitoring (Uptime Kuma, GlitchTip) | Betriebssicherheit | S |
+| 2.13 | Passkeys (WebAuthn) für alle | Passwortlos, phishing-sicher | M |
+| 2.14 | Web-Push-Benachrichtigungen (PWA) | Mieter erfahren sofort vom Termin | M |
+| 2.15 | Hausmeister:innen nur für zugewiesene Häuser | Größere Verwaltungen | S |
+| 2.16 | Objektspeicher (S3-kompatibel, z. B. Hetzner) statt lokaler Platte | Skalierung, Backups | S |
+| 2.17 | Interne Anhänge (Angebote, Rechnungen als PDF), Antwortbausteine | Alles an einem Ort, schneller antworten | S |
+| 2.18 | Eigene Nominatim/Overpass-Instanz oder Kontingent-Puffer | OSM-Nutzungsregeln bei vielen Häusern | M |
 
 ## Phase 3 – „Aha“-Features 💡 (Unterschied zur Konkurrenz)
 
@@ -103,8 +112,9 @@ Die Mandantentrennung ist in der Datenbank verankert und mit 33 automatischen Te
 
 ## Phase 4 – Produkt & Vertrieb 💡
 
-- 💡 Selbst-Registrierung für Verwaltungen (mehrere Mandanten auf einer Instanz, Trennung ist schon vorhanden)
-- 💡 Abrechnung (Abo pro Wohneinheit), Testphase, Rechnungen
+- 💡 Selbst-Registrierung für Verwaltungen (heute: Einladung durch Betreiber:in)
+- 💡 Abrechnung (Abo pro Wohneinheit) mit Stripe/GoCardless, Rechnungen; Testphase ist schon da
+- 💡 SCIM-Provisioning aus Entra/Google
 - 💡 White-Label: Logo, Farben und eigene Domain je Verwaltung
 - 💡 Schnittstellen zu Verwaltungssoftware (z. B. Domus, Karthago, immoware24, Haufe) für den Stammdaten-Import
 - 💡 Native Apps (Capacitor) für App-Store-Präsenz
@@ -122,3 +132,8 @@ Die Mandantentrennung ist in der Datenbank verankert und mit 33 automatischen Te
 | 2026-12 | Ein Container (API liefert die Web-App aus) + Postgres + Caddy | Einfach zu betreiben, günstig (ein kleiner Server reicht für Hunderte Häuser) |
 | 2026-12 | Keine externen Schriften/CDNs, Fotos ohne EXIF | DSGVO und Privatsphäre der Mieter |
 | 2026-12 | Zwilling als eigenes Paket (`packages/twin`) aus dem bestehenden Artefakt | Wiederverwendbar (z. B. Exposé, Website) |
+| 2026-12 | Eigene Konten + OIDC pro Verwaltung statt SaaS-Identity (Auth0/Clerk) | Mieterdaten bleiben in DE, keine Kosten pro Person, Kund:innen bringen ihren Anbieter mit; Keycloak/Zitadel als Vermittler später möglich ([IDENTITAET.md](docs/IDENTITAET.md)) |
+| 2026-12 | Betreiber:innen sehen nur Kennzahlen, keine Inhalte der Verwaltungen | Auftragsverarbeitung: so wenig Zugriff wie möglich; Rechte nur per Server-CLI |
+| 2026-12 | Transaktionaler Postausgang in Postgres (eigene DB-Rolle) statt Queue-Dienst | Mail entsteht in derselben Transaktion wie die Aktion – keine verlorenen oder doppelten Mails, keine weitere Infrastruktur |
+| 2026-12 | Kein Databricks/Data-Lake, kein Kubernetes | Datenmengen einer Hausverwaltung passen in Postgres; ein Server reicht für Hunderte Häuser |
+| 2026-12 | Hetzner (DE) + GHCR-Images + docker compose | Günstig, DSGVO-freundlich, verständlich; Umzug auf Managed-Postgres später ohne Code-Änderung |

@@ -14,6 +14,9 @@
 | Pinnwand | alle | alle | alle | nur Beiträge für das eigene Haus |
 | Andere Mieter:innen | ✅ | ✅ | ✅ | ❌ nie (auch nicht über „Betrifft mich auch“) |
 | Team, Rollen, Protokoll | ✅ | Team lesen | Team lesen | ❌ |
+| SSO-Konfiguration | ✅ (Secret nie lesbar) | ❌ | ❌ | ❌ |
+
+**Betreiber:innen** (Plattform-Ebene) sehen über die Betreiber-Konsole nur Kennzahlen jeder Verwaltung: Name, Status, Admins, Anzahl der Häuser, Wohnungen und Tickets sowie die letzte Aktivität. Tickets, Mieter:innen, Fotos und Kommentare sehen sie nicht, und sie können nicht in fremde Verwaltungen wechseln. Betreiber-Rechte werden nur per Server-Befehl vergeben (`cli.ts operator add`).
 
 ## 2. Wie wird das technisch garantiert?
 
@@ -38,6 +41,19 @@
 - **CSRF**: Jede ändernde Anfrage braucht den Header `x-csrf-token` (Double-Submit, an die Sitzung gebunden).
 - **Einladungen**: 12 Zeichen aus einem eindeutigen Alphabet (≈ 60 Bit), nur als Hash gespeichert, einmalig verwendbar, ablaufend und widerrufbar. Die Zuordnung zur Wohnung legt die Verwaltung fest, nicht der Mieter.
 - **Auszug**: Mit dem Enddatum endet der Zugriff auf die Wohnung und ihre Tickets automatisch (Policies prüfen `end_date`).
+- **Einmal-Links** für Passwort-Reset (60 min), Team-Einladung (7 Tage) und Onboarding neuer Verwaltungen (14 Tage):
+  - 256 Bit Zufall, in der Datenbank nur als SHA-256-Hash mit Zweck-Präfix gespeichert.
+  - Einmalig nutzbar, widerrufbar. Team-Einladungen sind an die eingeladene E-Mail gebunden.
+  - „Passwort vergessen“ antwortet immer gleich, ob es das Konto gibt oder nicht, und ist pro Konto und IP begrenzt.
+  - Nach einem Reset enden alle Sitzungen.
+- **Gesperrte Verwaltung**: Alle Sitzungen enden sofort; Login, SSO und Benachrichtigungs-Mails sind blockiert.
+- **Letzte:r Admin** kann weder entfernt noch herabgestuft werden; das garantiert ein Datenbank-Trigger.
+- **SSO (OIDC)**: Code-Flow mit PKCE, state und nonce. Das Client-Secret ist mit AES-256-GCM verschlüsselt. Ein Firmenkonto wird nur über eine bestätigte E-Mail mit freigegebener Domain verknüpft. Details: [IDENTITAET.md](IDENTITAET.md).
+
+### E-Mails
+- Mails werden in **derselben Transaktion** wie die auslösende Aktion in einen Postausgang geschrieben und von einem Worker mit eigener Datenbankrolle (`hl_worker`) versendet. Diese Rolle sieht ausschließlich den Postausgang, keine Fachdaten.
+- Nach dem Versand werden Mail-Inhalte (Links, Namen) gelöscht; übrig bleiben nur Empfänger, Vorlage und Zeitpunkt.
+- Benachrichtigungs-Mails nennen nur den Titel, nie Melder:innen oder interne Inhalte. Jede:r kann sie im Profil abschalten.
 
 ### Fotos & Dateien
 - Upload nur als Bild (max. 15 MB, max. 20 pro Ticket). Jedes Bild wird mit `sharp` **neu kodiert** (WebP). **EXIF-, GPS- und Kameradaten werden entfernt.**
@@ -55,7 +71,7 @@
 
 ## 3. Automatische Tests
 
-`pnpm test` startet 28 Sicherheitstests gegen eine echte PostgreSQL-Datenbank, unter anderem:
+`pnpm test` startet 65 Tests gegen eine echte PostgreSQL-Datenbank. Die CI führt sie bei jedem Push aus. Geprüft wird unter anderem:
 
 - Mieter A sieht weder Tickets noch Fotos noch Kommentare von Mieter B, auch nicht bei direktem Zugriff per ID.
 - Ein öffentliches Ticket zeigt Nachbarn **nicht**, wer es gemeldet hat, nur den öffentlichen Text.
@@ -64,16 +80,24 @@
 - Verwaltung A sieht nichts von Verwaltung B, auch nicht mit geratenen IDs.
 - Auch mit direktem Datenbankzugriff als Mieterrolle sind die Ticket-Tabellen gesperrt.
 - CSRF-Schutz, Einmal-Einladungen, identische Login-Fehlermeldungen, Auszug, Sperrung und einmalige Ersteinrichtung.
+- Betreiber:innen sehen nur Kennzahlen, können nicht in fremde Verwaltungen wechseln, und Nicht-Betreiber erhalten 403.
+- Eine gesperrte Verwaltung beendet Sitzungen und blockiert Login und SSO.
+- Einladungslinks gelten nur einmal, nur für die eingeladene E-Mail und lassen sich zurückziehen.
+- Passwort-Reset: gleiche Antwort für unbekannte E-Mails, einmalig, alle Sitzungen enden.
+- Der Mail-Worker kann keine Fachdaten lesen; Inhalte werden nach dem Versand gelöscht.
+- **SSO-Ablauf gegen einen echten OIDC-Testserver**: Verknüpfung per bestätigter E-Mail, keine Anmeldung fremder Domains, unbestätigter E-Mails oder nicht eingeladener Personen; manipulierter `state` und fehlendes Cookie werden abgelehnt; das Secret wird nie zurückgegeben.
 
 ## 4. Betrieb – Checkliste vor dem Echtbetrieb
 
 - [ ] Server in Deutschland/EU (z. B. Hetzner), Festplattenverschlüsselung, SSH nur mit Schlüssel
-- [ ] Starke Passwörter in `.env` (`openssl rand -base64 32`); `.env` nie committen
+- [ ] Starke Passwörter und `APP_SECRET` in `.env` (`openssl rand -base64 32/48`); `.env` nie committen
+- [ ] E-Mail-Versand über einen EU-Anbieter mit AVV; SPF, DKIM und DMARC gesetzt; **kein** Mailpit-Profil in Produktion
+- [ ] Mindestens zwei Betreiber:innen (`cli.ts operator add`), aber nicht mehr als nötig
 - [ ] Domain mit HTTPS (Caddy erledigt das automatisch)
 - [ ] Backups: Volume `backups` regelmäßig **außerhalb** des Servers sichern und die Wiederherstellung testen
 - [ ] Datenschutzerklärung, AVV mit dem Hoster, Verzeichnis der Verarbeitungstätigkeiten
 - [ ] `OSM_USER_AGENT` mit Kontaktadresse setzen (Nutzungsrichtlinie von Nominatim/Overpass)
-- [ ] Updates: `docker compose pull && docker compose up -d --build` mindestens monatlich
+- [ ] Updates: `docker compose pull app && docker compose up -d app` mindestens monatlich (siehe [BETRIEB.md](BETRIEB.md#6-updates-und-rollback))
 
 ## 5. Sicherheitslücke gefunden?
 
