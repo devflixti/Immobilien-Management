@@ -52,3 +52,14 @@ export async function withCtx<T>(sql: Sql, ctx: DbContext, fn: (tx: Tx) => Promi
     return fn(tx as unknown as Tx);
   }) as Promise<T>;
 }
+
+/** Kontext für den Mailversand: nur Rechte auf den Postausgang. */
+export async function withWorker<T>(sql: Sql, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return sql.begin(async (tx) => {
+    await tx.unsafe('set local role hl_worker');
+    return fn(tx as unknown as Tx);
+  }) as Promise<T>;
+}
+
+/** Kontext für Betreiber-Funktionen: anonyme DB-Rolle + Nutzer-ID (die platform.*-Funktionen prüfen selbst). */
+export const operatorCtx = (userId: string): DbContext => ({ userId, orgId: null, role: null });

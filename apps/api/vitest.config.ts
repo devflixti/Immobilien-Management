@@ -5,6 +5,6 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 60_000,
-    env: { NODE_ENV: 'test' },
+    env: { NODE_ENV: 'test', OIDC_ALLOW_INSECURE: 'true', PUBLIC_URL: 'http://localhost:5173' },
   },
 });

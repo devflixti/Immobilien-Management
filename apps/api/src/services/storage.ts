@@ -11,6 +11,8 @@ export interface Storage {
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer | null>;
   remove(key: string): Promise<void>;
+  /** Alle Dateien unter einem Präfix löschen (z. B. org/<id>/ beim Löschen einer Verwaltung) */
+  removePrefix(prefix: string): Promise<void>;
 }
 
 const KEY_RE = /^[a-z0-9][a-z0-9/_.-]{0,300}$/i;
@@ -39,6 +41,10 @@ export function localStorage(root = config.STORAGE_DIR): Storage {
     },
     async remove(key) {
       await rm(path(key), { force: true });
+    },
+    async removePrefix(prefix) {
+      if (!/^org\/[0-9a-f-]{36}\/$/.test(prefix)) throw new Error('invalid storage prefix');
+      await rm(path(prefix.slice(0, -1)), { recursive: true, force: true });
     },
   };
 }

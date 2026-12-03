@@ -12,10 +12,17 @@ import type {
   TicketStatus,
 } from './domain.js';
 
+export interface OrgMembershipDTO { id: string; name: string; role: Role; current: boolean }
+
 export interface Me {
-  user: { id: string; name: string; email: string; phone: string | null };
+  operatorOnly?: false;
+  user: { id: string; name: string; email: string; phone: string | null; emailNotifications: boolean };
   organization: { id: string; name: string; emergencyPhone: string | null };
   role: Role;
+  /** Betreiber:in der Plattform (Zugang zur Betreiber-Konsole) */
+  isOperator: boolean;
+  /** Alle Verwaltungen, in denen die Person Mitglied ist (für den Wechsler) */
+  organizations: OrgMembershipDTO[];
   /** Nur Mieter: ihre aktuellen Wohnungen */
   tenancies: Array<{ id: string; unitId: string; unitLabel: string; unitFloor: number | null; buildingId: string; buildingName: string; address: string }>;
   csrfToken: string;
@@ -201,4 +208,78 @@ export interface DashboardDTO {
   byBuilding: Array<{ id: string; name: string; open: number; emergencies: number }>;
   synergies: SynergyDTO[];
   recent: TicketDTO[];
+}
+
+/** Sitzung einer Betreiber:in ohne eigene Verwaltung */
+export interface OperatorMe {
+  operatorOnly: true;
+  user: { id: string; name: string; email: string; phone: string | null; emailNotifications: boolean };
+  isOperator: true;
+  organizations: OrgMembershipDTO[];
+  csrfToken: string;
+}
+export type Session = Me | OperatorMe;
+
+export type OrgStatus = 'trial' | 'active' | 'suspended';
+
+export interface PlatformOrgDTO {
+  id: string;
+  name: string;
+  status: OrgStatus;
+  trialEndsAt: string | null;
+  createdAt: string;
+  contactEmail: string | null;
+  admins: Array<{ name: string; email: string }>;
+  stats: { buildings: number; units: number; tenants: number; staff: number; openTickets: number; tickets30d: number };
+  lastActivity: string | null;
+}
+
+export interface OrgInviteDTO {
+  id: string;
+  orgName: string;
+  email: string;
+  contactName: string | null;
+  trialDays: number;
+  expiresAt: string;
+  usedAt: string | null;
+  revokedAt: string | null;
+  createdOrgId: string | null;
+  createdAt: string;
+  /** nur direkt nach dem Erstellen */
+  link?: string;
+}
+
+export interface StaffInviteDTO {
+  id: string;
+  email: string;
+  nameHint: string | null;
+  role: 'admin' | 'manager' | 'caretaker';
+  expiresAt: string;
+  usedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+  link?: string;
+}
+
+export interface InvitePreviewDTO {
+  orgName: string;
+  email: string;
+  role?: string;
+  contactName?: string | null;
+  valid: boolean;
+  reason: string | null;
+  accountExists: boolean;
+}
+
+export interface SsoConfigDTO {
+  configured: boolean;
+  enabled: boolean;
+  label: string;
+  issuer: string;
+  clientId: string;
+  hasSecret: boolean;
+  allowedDomains: string[];
+  autoProvision: boolean;
+  defaultRole: 'manager' | 'caretaker';
+  redirectUri: string;
 }

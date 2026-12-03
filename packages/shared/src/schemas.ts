@@ -107,6 +107,8 @@ export const inviteCreateSchema = z.object({
   nameHint: optText(120),
   emailHint: z.string().trim().toLowerCase().email().max(200).optional().nullable(),
   validDays: z.number().int().min(1).max(120).default(30),
+  /** Einladung zusätzlich per E-Mail an emailHint senden */
+  sendEmail: z.boolean().default(false),
 });
 export const staffInviteSchema = z.object({
   name: text(120),
@@ -202,3 +204,54 @@ export type TicketPublishInput = z.infer<typeof ticketPublishSchema>;
 export type CommentCreateInput = z.infer<typeof commentCreateSchema>;
 export type BoardPostInput = z.infer<typeof boardPostSchema>;
 export type ImportRow = z.infer<typeof importRowSchema>;
+
+// ------------------------------------------------------------------ Plattform, Team, Passwort, SSO
+const email = z.string().trim().toLowerCase().email().max(200);
+/** Einmal-Token aus Links (base64url) */
+export const tokenSchema = z.string().trim().min(20).max(100).regex(/^[A-Za-z0-9_-]+$/);
+
+export const forgotPasswordSchema = z.object({ email });
+export const resetPasswordSchema = z.object({ token: tokenSchema, password: passwordSchema });
+
+export const staffInviteCreateSchema = z.object({
+  email,
+  nameHint: optText(120),
+  role: z.enum(['admin', 'manager', 'caretaker']),
+  validDays: z.number().int().min(1).max(30).default(7),
+});
+export const acceptInviteNewSchema = z.object({
+  token: tokenSchema,
+  name: text(120),
+  phone: optText(40),
+  password: passwordSchema,
+  acceptPrivacy: z.literal(true, { errorMap: () => ({ message: 'Bitte Datenschutzhinweise bestätigen' }) }),
+});
+
+export const orgInviteCreateSchema = z.object({
+  orgName: text(120),
+  email,
+  contactName: optText(120),
+  trialDays: z.number().int().min(0).max(365).default(30),
+  validDays: z.number().int().min(1).max(60).default(14),
+});
+export const onboardingAcceptNewSchema = acceptInviteNewSchema.extend({ orgName: text(120) });
+export const onboardingAcceptExistingSchema = z.object({ token: tokenSchema, orgName: text(120) });
+
+export const platformOrgUpdateSchema = z.object({
+  status: z.enum(['trial', 'active', 'suspended']).optional(),
+  trialEndsAt: isoDate.optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+});
+
+const domain = z.string().trim().toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'Domain wie firma.de');
+export const ssoConfigSchema = z.object({
+  enabled: z.boolean(),
+  label: z.string().trim().min(1).max(60).default('Firmenkonto'),
+  issuer: z.string().trim().url().max(300),
+  clientId: z.string().trim().min(1).max(300),
+  /** leer lassen = bisheriges Secret behalten */
+  clientSecret: z.string().max(500).optional().nullable(),
+  allowedDomains: z.array(domain).min(1, 'Mindestens eine E-Mail-Domain').max(20),
+  autoProvision: z.boolean().default(false),
+  defaultRole: z.enum(['manager', 'caretaker']).default('caretaker'),
+});

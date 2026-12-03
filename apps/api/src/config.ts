@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+const bool = (def: 'true' | 'false') => z.enum(['true', 'false', '1', '0']).default(def).transform((v) => v === 'true' || v === '1');
+const DEV_SECRET = 'dev-only-secret-change-me-dev-only-secret-change-me';
+
 const env = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -24,9 +27,22 @@ const env = z
     OVERPASS_URL: z.string().url().default('https://overpass-api.de/api/interpreter'),
     OSM_USER_AGENT: z.string().default('Hauslotse/0.1 (self-hosted property management)'),
     /** „true“ hinter Reverse-Proxy (Caddy/Traefik), damit IP & Protokoll stimmen. Achtung: z.coerce.boolean wäre bei "false" true. */
-    TRUST_PROXY: z.enum(['true', 'false', '1', '0']).default('false').transform((v) => v === 'true' || v === '1'),
+    TRUST_PROXY: bool('false'),
+    /** Geheimnis für signierte Cookies (SSO-Ablauf) und die Verschlüsselung gespeicherter SSO-Client-Secrets. Mind. 32 Zeichen. */
+    APP_SECRET: z.string().min(32).default(DEV_SECRET),
+    /** SMTP-Zugang, z. B. smtps://benutzer:passwort@smtp.example.com:465. Leer = Mails werden nur ins Log geschrieben. */
+    SMTP_URL: z.string().optional(),
+    MAIL_FROM: z.string().default('Hauslotse <no-reply@localhost>'),
+    /** Versand-Worker im API-Prozess starten (bei mehreren Instanzen ist das dank SKIP LOCKED unkritisch) */
+    MAIL_WORKER: bool('true'),
+    /** Nur für Tests/lokale Identitätsanbieter ohne HTTPS */
+    OIDC_ALLOW_INSECURE: bool('false'),
   })
   .parse(process.env);
+
+if (env.NODE_ENV === 'production' && env.APP_SECRET === DEV_SECRET) {
+  throw new Error('APP_SECRET muss in Produktion gesetzt werden (openssl rand -base64 48)');
+}
 
 export const config = {
   ...env,

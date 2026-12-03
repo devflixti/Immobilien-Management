@@ -16,6 +16,7 @@ import {
 import { withCtx, type DbContext, type Tx } from '../db.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { hashInviteCode, inviteCode } from '../lib/crypto.js';
+import { enqueueMail } from '../services/mail.js';
 import { requireAdmin, requireAuth, requireManager, requireStaff } from '../server.js';
 import { fetchContext, geocode } from '../services/osm.js';
 
@@ -329,6 +330,13 @@ export async function buildingRoutes(app: FastifyInstance) {
         select ins.*, u.label, b.name as building_name, b.street, b.house_number, b.postal_code, b.city
         from ins join units u on u.id = ins.unit_id join buildings b on b.id = u.building_id`;
       await tx`select audit('invite.created', 'unit', ${body.unitId}, '{}'::jsonb, ${req.ip})`;
+      const r0 = rows[0];
+      if (r0 && body.sendEmail && body.emailHint) {
+        await enqueueMail(tx, {
+          orgId: a.orgId, to: body.emailHint, toName: body.nameHint, template: 'tenant_invite',
+          data: { orgName: a.org.name, buildingName: r0.building_name, unitLabel: r0.label, nameHint: body.nameHint, code, link: `/join/${code}`, expiresAt: new Date(r0.expires_at).toISOString() },
+        });
+      }
       return rows;
     });
     if (!r) throw notFound('Wohnung nicht gefunden');

@@ -6,11 +6,14 @@ import {
   redeemInviteSchema,
   setupSchema,
   type Me,
+  type OperatorMe,
+  type OrgMembershipDTO,
   type Role,
+  type Session,
 } from '@hauslotse/shared';
 import { config } from '../config.js';
-import { withCtx, ANON, type Tx } from '../db.js';
-import { badRequest, conflict, unauthorized, HttpError } from '../lib/errors.js';
+import { withCtx, ANON, operatorCtx, type Tx } from '../db.js';
+import { badRequest, conflict, forbidden, unauthorized, HttpError } from '../lib/errors.js';
 import {
   burnPasswordCheck,
   hashInviteCode,
@@ -19,11 +22,11 @@ import {
   sha256,
   verifyPassword,
 } from '../lib/crypto.js';
-import { requireAuth, type AuthInfo } from '../server.js';
+import { requireAuth, requireSession, type AuthInfo, type SessionInfo } from '../server.js';
 
 export const SESSION_COOKIE = 'hl_session';
 
-async function startSession(app: FastifyInstance, req: FastifyRequest, reply: FastifyReply, userId: string, orgId: string) {
+export async function startSession(app: FastifyInstance, req: FastifyRequest, reply: FastifyReply, userId: string, orgId: string | null) {
   const token = randomToken(32);
   const csrf = randomToken(24);
   await withCtx(app.sql, ANON, (tx) =>
@@ -42,6 +45,33 @@ async function audit(tx: Tx, action: string, entity: string | null, id: string |
   await tx`select audit(${action}, ${entity}, ${id}, ${tx.json(data as never)}, ${ip})`;
 }
 
+/** Bisherige Sitzung beenden und eine neue (z. B. für eine andere Verwaltung) beginnen */
+export async function replaceSession(app: FastifyInstance, req: FastifyRequest, reply: FastifyReply, userId: string, orgId: string | null) {
+  const token = req.cookies[SESSION_COOKIE];
+  if (token) await withCtx(app.sql, ANON, (tx) => tx`select auth.session_delete(${sha256(token)})`);
+  await startSession(app, req, reply, userId, orgId);
+}
+
+async function orgList(tx: Tx, userId: string, currentOrg: string | null): Promise<OrgMembershipDTO[]> {
+  const rows = await tx`select * from auth.user_memberships(${userId})`;
+  return rows.map((o) => ({ id: o.org_id, name: o.org_name, role: o.role as Role, current: o.org_id === currentOrg }));
+}
+
+async function emailPref(tx: Tx) {
+  const [r] = await tx`select email_notifications from users where id = app_user_id()`;
+  return r ? (r.email_notifications as boolean) : true;
+}
+
+export async function loadOperatorMe(tx: Tx, s: SessionInfo): Promise<OperatorMe> {
+  return {
+    operatorOnly: true,
+    user: { ...s.user, emailNotifications: true },
+    isOperator: true,
+    organizations: await orgList(tx, s.userId, null),
+    csrfToken: s.csrfToken,
+  };
+}
+
 export async function loadMe(tx: Tx, a: AuthInfo): Promise<Me> {
   const tenancies =
     a.role === 'tenant'
@@ -52,9 +82,11 @@ export async function loadMe(tx: Tx, a: AuthInfo): Promise<Me> {
         order by b.name, u.label`
       : [];
   return {
-    user: a.user,
+    user: { ...a.user, emailNotifications: await emailPref(tx) },
     organization: a.org,
     role: a.role,
+    isOperator: a.isOperator,
+    organizations: await orgList(tx, a.userId, a.orgId),
     tenancies: tenancies.map((t) => ({
       id: t.id,
       unitId: t.unit_id,
@@ -103,11 +135,15 @@ export async function authRoutes(app: FastifyInstance) {
       await audit(tx, ok ? 'auth.login' : 'auth.login_failed', 'user', u.user_id, {}, req.ip);
     });
     if (!ok) throw new HttpError(401, 'invalid_credentials', 'E-Mail oder Passwort falsch');
-    const orgs = await req.db((tx) => tx`select * from auth.user_memberships(${u.user_id})`);
+    const [orgs, op] = await req.db(async (tx) => [
+      await tx`select * from auth.user_memberships(${u.user_id})`,
+      (await tx`select auth.is_operator(${u.user_id}) as v`)[0]!.v as boolean,
+    ] as const);
     const org = (body.orgId && orgs.find((o) => o.org_id === body.orgId)) || orgs[0];
-    if (!org) throw new HttpError(403, 'no_membership', 'Ihr Zugang ist nicht (mehr) aktiv. Bitte wenden Sie sich an Ihre Hausverwaltung.');
-    await startSession(app, req, reply, u.user_id, org.org_id);
-    return { ok: true, organizations: orgs.map((o) => ({ id: o.org_id, name: o.org_name, role: o.role as Role })) };
+    if (!org && !op) throw new HttpError(403, 'no_membership', 'Ihr Zugang ist nicht (mehr) aktiv. Bitte wenden Sie sich an Ihre Hausverwaltung.');
+    // Betreiber:innen ohne eigene Verwaltung erhalten eine Sitzung ohne Verwaltungskontext
+    await startSession(app, req, reply, u.user_id, org ? org.org_id : null);
+    return { ok: true, operatorOnly: !org, organizations: orgs.map((o) => ({ id: o.org_id, name: o.org_name, role: o.role as Role })) };
   });
 
   app.post('/auth/logout', async (req, reply) => {
@@ -118,35 +154,44 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.get('/auth/organizations', async (req) => {
-    const a = requireAuth(req);
-    const orgs = await req.db((tx) => tx`select * from auth.user_memberships(${a.userId})`);
-    return orgs.map((o) => ({ id: o.org_id, name: o.org_name, role: o.role, current: o.org_id === a.orgId }));
+    const s = requireSession(req);
+    return withCtx(app.sql, ANON, (tx) => orgList(tx, s.userId, req.auth?.orgId ?? null));
   });
 
+  /** Verwaltung wechseln – oder (orgId: null) als Betreiber:in in die Konsole ohne Verwaltungskontext */
   app.post('/auth/switch-org', async (req, reply) => {
-    const a = requireAuth(req);
-    const { orgId } = z.object({ orgId: z.string().uuid() }).parse(req.body);
-    const orgs = await req.db((tx) => tx`select * from auth.user_memberships(${a.userId})`);
-    if (!orgs.some((o) => o.org_id === orgId)) throw unauthorized('Kein Zugang zu dieser Organisation');
-    const token = req.cookies[SESSION_COOKIE];
-    if (token) await req.db((tx) => tx`select auth.session_delete(${sha256(token)})`);
-    await startSession(app, req, reply, a.userId, orgId);
+    const s = requireSession(req);
+    const { orgId } = z.object({ orgId: z.string().uuid().nullable() }).parse(req.body);
+    if (orgId === null) {
+      if (!s.isOperator) throw forbidden();
+    } else {
+      const orgs = await withCtx(app.sql, ANON, (tx) => tx`select * from auth.user_memberships(${s.userId})`);
+      if (!orgs.some((o) => o.org_id === orgId)) throw unauthorized('Kein Zugang zu dieser Organisation');
+    }
+    await replaceSession(app, req, reply, s.userId, orgId);
     return { ok: true };
   });
 
   // ---------------------------------------------------------------- Eigene Daten
-  app.get('/me', async (req) => {
-    const a = requireAuth(req);
-    return req.db((tx) => loadMe(tx, a));
+  app.get('/me', async (req): Promise<Session> => {
+    const s = requireSession(req);
+    if (req.auth) return req.db((tx) => loadMe(tx, req.auth!));
+    return withCtx(app.sql, operatorCtx(s.userId), (tx) => loadOperatorMe(tx, s));
   });
 
   app.patch('/me', async (req) => {
     const a = requireAuth(req);
     const body = z
-      .object({ name: z.string().trim().min(1).max(120).optional(), phone: z.string().trim().max(40).nullable().optional() })
+      .object({
+        name: z.string().trim().min(1).max(120).optional(),
+        phone: z.string().trim().max(40).nullable().optional(),
+        emailNotifications: z.boolean().optional(),
+      })
       .parse(req.body);
     await req.db((tx) => tx`update users set name = coalesce(${body.name ?? null}, name),
-      phone = ${body.phone === undefined ? tx`phone` : body.phone || null} where id = ${a.userId}`);
+      phone = ${body.phone === undefined ? tx`phone` : body.phone || null},
+      email_notifications = coalesce(${body.emailNotifications ?? null}, email_notifications)
+      where id = ${a.userId}`);
     return { ok: true };
   });
 

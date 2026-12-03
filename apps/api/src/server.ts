@@ -20,9 +20,24 @@ import { memberRoutes } from './routes/members.js';
 import { ticketRoutes } from './routes/tickets.js';
 import { boardRoutes } from './routes/board.js';
 import { miscRoutes } from './routes/misc.js';
+import { platformRoutes } from './routes/platform.js';
+import { onboardingRoutes } from './routes/onboarding.js';
+import { ssoRoutes } from './routes/sso.js';
+import { startMailWorker, type MailWorker } from './services/mail.js';
 
+/** Jede gültige Sitzung (auch Betreiber-Sitzungen ohne Verwaltung) */
+export interface SessionInfo {
+  sessionId: string;
+  userId: string;
+  csrfToken: string;
+  isOperator: boolean;
+  user: { id: string; name: string; email: string; phone: string | null };
+}
+
+/** Sitzung im Kontext einer Verwaltung */
 export interface AuthInfo {
   sessionId: string;
+  isOperator: boolean;
   userId: string;
   orgId: string;
   role: Role;
@@ -33,6 +48,7 @@ export interface AuthInfo {
 
 declare module 'fastify' {
   interface FastifyRequest {
+    session: SessionInfo | null;
     auth: AuthInfo | null;
     /** Abfrage im Sicherheitskontext der aktuellen Sitzung (oder anonym) */
     db<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
@@ -40,6 +56,7 @@ declare module 'fastify' {
   interface FastifyInstance {
     sql: Sql;
     storage: Storage;
+    mail: MailWorker | null;
   }
 }
 
@@ -47,6 +64,8 @@ export interface AppOptions {
   sql?: Sql;
   storage?: Storage;
   logger?: boolean;
+  /** Mail-Worker starten (Standard: config.MAIL_WORKER, in Tests aus) */
+  mailWorker?: boolean;
 }
 
 export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> {
@@ -72,11 +91,12 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     },
     crossOriginEmbedderPolicy: false,
   });
-  await app.register(cookie);
+  await app.register(cookie, { secret: config.APP_SECRET });
   await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute' });
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 8, fields: 10 } });
 
   app.decorateRequest('auth', null);
+  app.decorateRequest('session', null);
   app.decorateRequest('db', function <T>(this: FastifyRequest, fn: (tx: Tx) => Promise<T>) {
     const a = this.auth;
     const ctx: DbContext = a ? { userId: a.userId, orgId: a.orgId, role: a.role } : { userId: null, orgId: null, role: null };
@@ -93,8 +113,13 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
       );
       const s = rows[0];
       if (s) {
+        const user = { id: s.user_id, name: s.user_name, email: s.user_email, phone: s.user_phone };
+        req.session = { sessionId: s.session_id, userId: s.user_id, csrfToken: s.csrf_token, isOperator: s.is_operator, user };
+      }
+      if (s && s.org_id) {
         req.auth = {
           sessionId: s.session_id,
+          isOperator: s.is_operator,
           userId: s.user_id,
           orgId: s.org_id,
           role: s.role,
@@ -105,9 +130,9 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
       }
     }
     // Schreibende Anfragen mit Sitzung brauchen den CSRF-Token im Header (Double-Submit über /api/me).
-    if (req.auth && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    if (req.session && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       const h = req.headers['x-csrf-token'];
-      if (typeof h !== 'string' || !safeEqual(h, req.auth.csrfToken)) throw new HttpError(403, 'csrf', 'Sicherheitstoken fehlt oder ist ungültig. Bitte Seite neu laden.');
+      if (typeof h !== 'string' || !safeEqual(h, req.session.csrfToken)) throw new HttpError(403, 'csrf', 'Sicherheitstoken fehlt oder ist ungültig. Bitte Seite neu laden.');
     }
   });
 
@@ -133,12 +158,19 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     return reply.status(500).send({ error: 'internal', message: 'Interner Fehler' });
   });
 
+  const mailOn = opts.mailWorker ?? (config.MAIL_WORKER && !config.isTest);
+  app.decorate('mail', mailOn ? startMailWorker(sql, app.log) : null);
+
   await app.register(authRoutes, { prefix: '/api' });
   await app.register(buildingRoutes, { prefix: '/api' });
   await app.register(memberRoutes, { prefix: '/api' });
   await app.register(ticketRoutes, { prefix: '/api' });
   await app.register(boardRoutes, { prefix: '/api' });
   await app.register(miscRoutes, { prefix: '/api' });
+  await app.register(platformRoutes, { prefix: '/api' });
+  await app.register(onboardingRoutes, { prefix: '/api' });
+  await app.register(ssoRoutes, { prefix: '/api' });
+
 
   app.get('/api/health', async () => {
     await withCtx(sql, { userId: null, orgId: null, role: null }, (tx) => tx`select 1`);
@@ -166,6 +198,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   }
 
   app.addHook('onClose', async () => {
+    app.mail?.stop();
     if (!opts.sql) await sql.end();
   });
   return app;
@@ -185,6 +218,15 @@ export function requireManager(req: FastifyRequest): AuthInfo {
   const a = requireAuth(req);
   if (a.role !== 'admin' && a.role !== 'manager') throw forbidden();
   return a;
+}
+export function requireSession(req: FastifyRequest): SessionInfo {
+  if (!req.session) throw unauthorized();
+  return req.session;
+}
+export function requireOperator(req: FastifyRequest): SessionInfo {
+  const s = requireSession(req);
+  if (!s.isOperator) throw forbidden();
+  return s;
 }
 export function requireAdmin(req: FastifyRequest): AuthInfo {
   const a = requireAuth(req);

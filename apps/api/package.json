@@ -21,6 +21,8 @@
     "@hauslotse/shared": "workspace:*",
     "@node-rs/argon2": "^2.0.0",
     "fastify": "^5.2.0",
+    "nodemailer": "^10.6.3",
+    "openid-client": "^6.9.1",
     "postgres": "^3.4.5",
     "sharp": "^0.34.0",
     "tsx": "^4.19.0",
@@ -28,6 +30,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/nodemailer": "^8.0.2",
+    "oauth2-mock-server": "^9.3.0",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   }
