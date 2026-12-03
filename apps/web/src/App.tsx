@@ -223,7 +223,10 @@ function StaffShell({ children }: { children: ReactNode }) {
           <Link to="/" className="brand grow"><img src="/icon.svg" alt="" />Hauslotse</Link>
           <Bell />
         </header>
-        <main>{children}</main>
+        <main>
+          <TrialNotice />
+          {children}
+        </main>
         <nav className="tabbar tabbar--staff" aria-label="Navigation">
           <Tab to="/" icon="◎" label="Cockpit" end />
           <Tab to="/tickets" icon="🎫" label="Tickets" dot={!!dash?.counts.new} />
@@ -232,6 +235,29 @@ function StaffShell({ children }: { children: ReactNode }) {
           <Tab to="/board" icon="📌" label="Pinnwand" />
           <Tab to="/settings" icon="⚙︎" label="Mehr" />
         </nav>
+      </div>
+    </div>
+  );
+}
+
+/** Hinweis an das Team, solange die Verwaltung in der Testphase ist (die letzten 14 Tage) */
+function TrialNotice() {
+  const { me } = useAuth();
+  const end = me?.organization.trialEndsAt;
+  if (!end) return null;
+  const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' }));
+  const days = Math.round((new Date(end).getTime() - today.getTime()) / 86_400_000);
+  if (days > 14 || days < 0) return null;
+  const date = new Date(end).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return (
+    <div className="trial-notice">
+      <div className={`banner ${days <= 3 ? 'banner--danger' : 'banner--warn'}`} role="status">
+        <span className="banner__icon" aria-hidden>⏳</span>
+        <div>
+          <strong>{days === 0 ? 'Ihre Testphase endet heute.' : `Ihre Testphase endet in ${days} ${days === 1 ? 'Tag' : 'Tagen'} (${date}).`}</strong>{' '}
+          <span className="hide-mobile">Danach ist das Portal für Ihr Team und Ihre Mieter:innen gesperrt, Ihre Daten bleiben erhalten. </span>
+          Zum Verlängern wenden Sie sich bitte an den Anbieter von Hauslotse.
+        </div>
       </div>
     </div>
   );

@@ -85,10 +85,13 @@ export async function loadMe(tx: Tx, a: AuthInfo): Promise<Me> {
         where t.user_id = ${a.userId} and t.start_date <= current_date and (t.end_date is null or t.end_date > current_date)
         order by b.name, u.label`
       : [];
-  const [org] = await tx`select sms_enabled from organizations where id = ${a.orgId}`;
+  const [org] = a.role === 'tenant'
+    ? await tx`select sms_enabled, null::text as status, null::text as trial_ends_at from organizations where id = ${a.orgId}`
+    : await tx`select sms_enabled, status, trial_ends_at::text from organizations where id = ${a.orgId}`;
+  const trialEndsAt: string | null = org?.status === 'trial' ? org.trial_ends_at ?? null : null;
   return {
     user: { ...a.user, ...(await prefs(tx)) },
-    organization: { ...a.org, smsEnabled: !!org?.sms_enabled },
+    organization: { ...a.org, smsEnabled: !!org?.sms_enabled, trialEndsAt },
     features: { sms: smsAvailable() },
     role: a.role,
     isOperator: a.isOperator,
@@ -146,7 +149,13 @@ export async function authRoutes(app: FastifyInstance) {
       (await tx`select auth.is_operator(${u.user_id}) as v`)[0]!.v as boolean,
     ] as const);
     const org = (body.orgId && orgs.find((o) => o.org_id === body.orgId)) || orgs[0];
-    if (!org && !op) throw new HttpError(403, 'no_membership', 'Ihr Zugang ist nicht (mehr) aktiv. Bitte wenden Sie sich an Ihre Hausverwaltung.');
+    if (!org && !op) {
+      const [b] = await req.db((tx) => tx`select auth.login_block_reason(${u.user_id}) as reason`);
+      if (b?.reason === 'trial_expired') {
+        throw new HttpError(403, 'trial_expired', 'Die Testphase Ihrer Verwaltung ist abgelaufen. Bitte wenden Sie sich an den Anbieter von Hauslotse, um sie zu verlängern oder den Zugang freizuschalten.');
+      }
+      throw new HttpError(403, 'no_membership', 'Ihr Zugang ist nicht (mehr) aktiv. Bitte wenden Sie sich an Ihre Hausverwaltung.');
+    }
     // Betreiber:innen ohne eigene Verwaltung erhalten eine Sitzung ohne Verwaltungskontext
     await startSession(app, req, reply, u.user_id, org ? org.org_id : null);
     return { ok: true, operatorOnly: !org, organizations: orgs.map((o) => ({ id: o.org_id, name: o.org_name, role: o.role as Role })) };

@@ -28,7 +28,8 @@ export interface UserPrefs {
 export interface Me {
   operatorOnly?: false;
   user: { id: string; name: string; email: string; phone: string | null } & UserPrefs;
-  organization: { id: string; name: string; emergencyPhone: string | null; smsEnabled: boolean };
+  /** trialEndsAt nur für Mitarbeiter:innen einer Verwaltung in der Testphase (sonst null) */
+  organization: { id: string; name: string; emergencyPhone: string | null; smsEnabled: boolean; trialEndsAt: string | null };
   /** Was dieser Server kann (z. B. SMS-Anbieter eingerichtet) */
   features: { sms: boolean };
   role: Role;
@@ -239,6 +240,8 @@ export interface PlatformOrgDTO {
   id: string;
   name: string;
   status: OrgStatus;
+  /** Nur bei gesperrten Verwaltungen: von Hand gesperrt oder Testphase abgelaufen */
+  suspendedReason: 'manual' | 'trial_expired' | null;
   trialEndsAt: string | null;
   createdAt: string;
   contactEmail: string | null;

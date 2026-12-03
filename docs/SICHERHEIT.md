@@ -76,6 +76,9 @@
 - Keine externen Skripte, Schriften oder Tracker. Der Service Worker cacht **nie** API-Antworten.
 - Alle Eingaben werden serverseitig mit zod validiert. SQL läuft ausschließlich parametrisiert (postgres.js Tagged Templates).
 - Globales Rate-Limit sowie strengere Limits für Login, Einladungen und Mitarbeiter-Anlage.
+- Fehlermeldungen verraten keine Interna: Regeln der Datenbank erscheinen als verständliche Meldung, unbekannte Fälle neutral.
+- **Keine Geheimnisse im Server-Protokoll**: Einmal-Links (Passwort, Einladungen, Terminantwort), Einladungscodes und Anmeldecodes des Firmen-Logins werden vor dem Schreiben unkenntlich gemacht (`[entfernt]`).
+- **Abhängigkeiten**: Die CI bricht ab, sobald eine Laufzeit-Bibliothek eine bekannte schwere Lücke (high/critical) hat. Es entsteht dann kein neues Image.
 
 ### Nachvollziehbarkeit
 - **Audit-Log** für sicherheitsrelevante Aktionen: Anmeldungen, Fehlversuche, Passwortänderungen, Einladungen, Auszüge, Rollenwechsel, Löschungen, Veröffentlichungen.
@@ -83,7 +86,7 @@
 
 ## 3. Automatische Tests
 
-`pnpm test` startet 88 Tests gegen eine echte PostgreSQL-Datenbank. Die CI führt sie bei jedem Push aus. Geprüft wird unter anderem:
+`pnpm test` startet 107 Tests gegen eine echte PostgreSQL-Datenbank. Die CI führt sie bei jedem Push aus. Geprüft wird unter anderem:
 
 - Mieter A sieht weder Tickets noch Fotos noch Kommentare von Mieter B, auch nicht bei direktem Zugriff per ID.
 - Ein öffentliches Ticket zeigt Nachbarn **nicht**, wer es gemeldet hat, nur den öffentlichen Text.
@@ -97,6 +100,8 @@
 - Einladungslinks gelten nur einmal, nur für die eingeladene E-Mail und lassen sich zurückziehen.
 - Passwort-Reset: gleiche Antwort für unbekannte E-Mails, einmalig, alle Sitzungen enden.
 - Der Mail-Worker kann keine Fachdaten lesen; Inhalte werden nach dem Versand gelöscht.
+- Abgelaufene Testphasen sperren die Verwaltung automatisch; nur nach richtigem Passwort nennt der Login den Grund.
+- Einmal-Links und Codes erscheinen nicht im Server-Protokoll; Datenbank-Interna erscheinen in keiner Fehlermeldung.
 - Termine: Mieter:innen sehen nur eigene Termine und keine anderen Teilnehmenden; ein Antwortlink gilt nur für seinen Termin und seine Person; GET auf den Link ändert nichts; Datenbankrolle `hl_tenant` kann die Termin-Tabellen nicht direkt lesen.
 - SMS: nur mit Freischaltung der Verwaltung und bestätigter Nummer, Ratenlimits greifen, Verwaltung sieht keine Handynummern, Kanal „keine“ unterdrückt Nachrichten.
 - **SSO-Ablauf gegen einen echten OIDC-Testserver**: Verknüpfung per bestätigter E-Mail, keine Anmeldung fremder Domains, unbestätigter E-Mails oder nicht eingeladener Personen; manipulierter `state` und fehlendes Cookie werden abgelehnt; das Secret wird nie zurückgegeben.

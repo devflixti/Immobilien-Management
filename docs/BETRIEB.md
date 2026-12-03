@@ -13,7 +13,7 @@ Für einen **Test-Server (Staging)** brauchen Sie etwa 45 Minuten und rund **5 �
  ─────────────┐        ┌──────────────────────┐            ┌──────────────────────────────────────┐
   git push    │ ─────▶ │ Actions (CI)          │            │  Caddy  ◀── HTTPS (Let's Encrypt)     │
               │        │  • Typecheck          │            │    │                                  │
-              │        │  • 88 Tests gegen     │   docker   │    ▼                                  │
+              │        │  • 107 Tests gegen    │   docker   │    ▼                                  │
               │        │    echte PostgreSQL   │   pull     │  app (API + Web, 1 Container)         │
               │        │  • Image bauen        │ ─────────▶ │    │  ├─ Mail-Worker ──▶ SMTP-Anbieter │
               │        │  → ghcr.io/…:staging  │            │    ▼                                  │
@@ -108,7 +108,7 @@ docker compose exec app node --import tsx src/seed.ts
 ## 4. Einmal durchspielen: so läuft es beim Kunden
 
 1. **Als Betreiber:in** → *Betreiber-Konsole* → **Verwaltung einladen** (Name der Hausverwaltung und E-Mail der Ansprechperson).
-2. Die Einladungsmail liegt im **Mailpit-Postfach**. Den Link in einem privaten Browserfenster öffnen. Dort richtet die neue Kundin ihr Konto ein, mit 30 Tagen Testphase.
+2. Die Einladungsmail liegt im **Mailpit-Postfach**. Den Link in einem privaten Browserfenster öffnen. Dort richtet die neue Kundin ihr Konto ein, mit 30 Tagen Testphase. In den letzten 14 Tagen sieht ihr Team einen Hinweis. Läuft die Testphase ab, sperrt der Server die Verwaltung automatisch (Daten bleiben erhalten); in der Konsole steht sie dann als *Abgelaufen* und lässt sich mit **+14 Tage** oder **Aktivieren** wieder öffnen.
 3. **Als neue Verwaltung**:
    1. Unter *Import* eine Adressliste einfügen. Die Häuser werden per OpenStreetMap angelegt, inklusive digitalem Zwilling.
    2. Unter *Haus → Wohnungen* Wohnungen anlegen.

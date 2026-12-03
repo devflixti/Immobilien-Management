@@ -13,6 +13,25 @@ import {
   TICKET_STATUS,
 } from './domain.js';
 
+// Fehlermeldungen auf Deutsch und in Alltagssprache. Eigene Meldungen in den Schemas haben Vorrang,
+// für seltene Fälle greift die deutsche Standardübersetzung von zod.
+z.config(z.locales.de());
+z.config({
+  customError: (iss) => {
+    if (iss.code === 'invalid_type' && iss.input === undefined) return 'Bitte ausfüllen';
+    if (iss.code === 'too_small' && iss.origin === 'string') return Number(iss.minimum) <= 1 ? 'Bitte ausfüllen' : `Mindestens ${iss.minimum} Zeichen`;
+    if (iss.code === 'too_big' && iss.origin === 'string') return `Höchstens ${iss.maximum} Zeichen`;
+    if (iss.code === 'too_small' && iss.origin === 'number') return `Mindestens ${iss.minimum}`;
+    if (iss.code === 'too_big' && iss.origin === 'number') return `Höchstens ${iss.maximum}`;
+    if (iss.code === 'too_big' && iss.origin === 'array') return `Höchstens ${iss.maximum} Einträge`;
+    if (iss.code === 'invalid_format' && iss.format === 'email') return 'Bitte eine gültige E-Mail-Adresse angeben';
+    if (iss.code === 'invalid_format' && iss.format === 'url') return 'Bitte eine gültige Adresse (https://…) angeben';
+    if (iss.code === 'invalid_format' && iss.format === 'uuid') return 'Ungültige Auswahl';
+    if (iss.code === 'invalid_value') return 'Bitte einen der vorgegebenen Werte wählen';
+    return undefined;
+  },
+});
+
 const text = (max: number) => z.string().trim().min(1).max(max);
 const optText = (max: number) =>
   z
@@ -50,7 +69,7 @@ export const redeemInviteSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   password: passwordSchema,
   phone: optText(40),
-  acceptPrivacy: z.literal(true, { errorMap: () => ({ message: 'Bitte Datenschutzhinweise bestätigen' }) }),
+  acceptPrivacy: z.literal(true, { error: 'Bitte Datenschutzhinweise bestätigen' }),
 });
 
 export const changePasswordSchema = z.object({ current: z.string().min(1).max(200), next: passwordSchema });
@@ -224,7 +243,7 @@ export const acceptInviteNewSchema = z.object({
   name: text(120),
   phone: optText(40),
   password: passwordSchema,
-  acceptPrivacy: z.literal(true, { errorMap: () => ({ message: 'Bitte Datenschutzhinweise bestätigen' }) }),
+  acceptPrivacy: z.literal(true, { error: 'Bitte Datenschutzhinweise bestätigen' }),
 });
 
 export const orgInviteCreateSchema = z.object({

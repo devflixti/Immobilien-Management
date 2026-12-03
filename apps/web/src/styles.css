@@ -226,6 +226,38 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table tr.clickable { cursor: pointer; }
 .table tr.clickable:hover td { background: var(--sunken); }
 .table tr.is-emergency td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.rowlink { font-weight: 600; color: inherit; text-decoration: none; }
+.rowlink:hover { text-decoration: underline; }
+.rowlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.table tr.clickable:focus-within td { background: var(--sunken); }
+.badges { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+/* Tabelle als Karten auf dem Handy: jede Zeile eine Karte, Status immer sichtbar */
+@media (max-width: 640px) {
+  .table--cards thead { display: none; }
+  .table--cards, .table--cards tbody { display: block; }
+  .table--cards tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line);
+    grid-template-areas: "main nr" "status status" "place date" "assignee assignee";
+  }
+  .table--cards tr:last-child { border-bottom: 0; }
+  .table--cards td { display: block; padding: 0; border: 0; }
+  .table--cards tr.clickable:hover td, .table--cards tr.clickable:focus-within td { background: none; }
+  .table--cards tr.clickable:hover, .table--cards tr.clickable:focus-within { background: var(--sunken); }
+  .table--cards tr.is-emergency { box-shadow: inset 3px 0 0 var(--accent); }
+  .table--cards tr.is-emergency td:first-child { box-shadow: none; }
+  .table--cards .c-main { grid-area: main; }
+  .table--cards .c-nr { grid-area: nr; font-size: 12px; }
+  .table--cards .c-status { grid-area: status; }
+  .table--cards .c-status .badges { flex-direction: row; flex-wrap: wrap; }
+  .table--cards .c-place { grid-area: place; font-size: 13.5px; }
+  .table--cards .c-place div { display: inline; }
+  .table--cards .c-place .subtle::before { content: ' · '; }
+  .table--cards .c-date { grid-area: date; font-size: 12.5px; align-self: end; }
+  .table--cards .c-assignee { grid-area: assignee; font-size: 13px; }
+  .table--cards .c-assignee div { display: inline; margin-left: 8px; }
+  .table--cards .c-assignee::before { content: 'Zuständig: '; }
+  .table--cards .c-assignee.is-empty { display: none; }
+}
 
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
 
@@ -425,3 +457,14 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
   .wk-list { display: flex; }
   .only-desktop { display: none; }
 }
+
+/* Filterleiste auf dem Handy: Suche über die volle Breite, Auswahlfelder zweispaltig */
+@media (max-width: 640px) {
+  .filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .filters > :first-child { grid-column: 1 / -1; }
+  .filters .input, .filters .select { max-width: none !important; width: 100% !important; min-width: 0; }
+}
+
+/* Hinweis zur Testphase: gleiche Breite und Abstände wie der Seiteninhalt */
+.trial-notice { max-width: 1280px; margin: 0 auto; padding: 20px clamp(16px, 4vw, 40px) 0; }
+.trial-notice + .page { padding-top: 16px; }

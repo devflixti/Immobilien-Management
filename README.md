@@ -50,7 +50,7 @@
 
 ## 🔒 Sicherheit in einem Satz
 
-Die **Datenbank selbst** (PostgreSQL Row-Level-Security) verhindert, dass Daten zwischen Verwaltungen, Häusern oder Mietern vermischt werden. Mieter können die Ticket-Tabellen nicht einmal lesen, sondern nur maskierte Sichten. 88 automatische Tests prüfen das bei jedem Push in der CI, auch Plattform, SSO und Termine. Details: **[docs/SICHERHEIT.md](docs/SICHERHEIT.md)**.
+Die **Datenbank selbst** (PostgreSQL Row-Level-Security) verhindert, dass Daten zwischen Verwaltungen, Häusern oder Mietern vermischt werden. Mieter können die Ticket-Tabellen nicht einmal lesen, sondern nur maskierte Sichten. 107 automatische Tests prüfen das bei jedem Push in der CI, auch Plattform, SSO und Termine. Details: **[docs/SICHERHEIT.md](docs/SICHERHEIT.md)**.
 
 ---
 

@@ -12,6 +12,7 @@ import { config } from './config.js';
 import { createSql, withCtx, type DbContext, type Sql, type Tx } from './db.js';
 import { HttpError, forbidden, unauthorized } from './lib/errors.js';
 import { safeEqual, sha256 } from './lib/crypto.js';
+import { redactUrl } from './lib/redact.js';
 import { localStorage, type Storage } from './services/storage.js';
 import { MAX_UPLOAD_BYTES } from './services/images.js';
 import { authRoutes, SESSION_COOKIE } from './routes/auth.js';
@@ -69,9 +70,49 @@ export interface AppOptions {
   mailWorker?: boolean;
 }
 
+/** Wartezeit für Meldungen: „30 Sekunden“, „1 Minute“, „10 Minuten“ */
+function waitText(ms: number) {
+  const sec = Math.max(1, Math.ceil(ms / 1000));
+  if (sec < 60) return `${sec} ${sec === 1 ? 'Sekunde' : 'Sekunden'}`;
+  const min = Math.ceil(sec / 60);
+  return `${min} ${min === 1 ? 'Minute' : 'Minuten'}`;
+}
+
+/** Verständliche Meldungen für Regeln, die die Datenbank selbst durchsetzt (raise exception '<code>') */
+const DB_RULE_MESSAGES: Record<string, string> = {
+  forbidden: 'Keine Berechtigung',
+  not_found: 'Nicht gefunden',
+  already_setup: 'Die Ersteinrichtung wurde bereits durchgeführt.',
+  last_admin: 'Die Verwaltung braucht mindestens eine:n aktive:n Admin.',
+  email_exists: 'Zu dieser E-Mail gibt es schon ein Konto.',
+  invite_invalid: 'Der Code ist ungültig, abgelaufen oder wurde schon benutzt.',
+  invite_email_mismatch: 'Diese Einladung gilt für eine andere E-Mail-Adresse.',
+  invite_staff_account: 'Mitarbeiterkonten können keine Mieter-Einladung einlösen.',
+  invite_tenant_account: 'Mieterkonten können keine Team-Einladung einlösen.',
+  reset_invalid: 'Der Link ist ungültig oder abgelaufen.',
+  link_invalid: 'Der Link ist ungültig oder abgelaufen.',
+  appt_cancelled: 'Dieser Termin wurde abgesagt.',
+  appt_past: 'Dieser Termin liegt in der Vergangenheit.',
+  participant_not_member: 'Diese Person gehört nicht zu Ihrer Verwaltung.',
+  confirm_mismatch: 'Der eingegebene Name stimmt nicht überein.',
+  org_not_suspended: 'Bitte die Verwaltung zuerst sperren.',
+  sso_disabled: 'Die Anmeldung mit Firmenkonto ist für diese Verwaltung nicht eingerichtet.',
+  sso_email_not_allowed: 'Diese E-Mail-Adresse ist für die Anmeldung mit Firmenkonto nicht freigegeben.',
+  sso_no_membership: 'Ihr Zugang ist nicht (mehr) aktiv.',
+  sso_not_invited: 'Für diese Person liegt keine Einladung vor.',
+  sso_tenant: 'Mieter:innen melden sich mit E-Mail und Passwort an.',
+};
+
 export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: opts.logger ?? !config.isTest,
+    logger: (opts.logger ?? !config.isTest)
+      ? {
+          serializers: {
+            // Wie der Standard, aber ohne Einmal-Links und Codes in der URL (siehe lib/redact.ts)
+            req: (req: FastifyRequest) => ({ method: req.method, url: redactUrl(req.url), host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort }),
+          },
+        }
+      : false,
     trustProxy: config.TRUST_PROXY,
     bodyLimit: 1024 * 1024,
   });
@@ -93,7 +134,17 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     crossOriginEmbedderPolicy: false,
   });
   await app.register(cookie, { secret: config.APP_SECRET });
-  await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute' });
+  await app.register(rateLimit, {
+    global: true,
+    max: 600,
+    timeWindow: '1 minute',
+    errorResponseBuilder: (_req, ctx) => ({
+      statusCode: 429,
+      error: 'rate_limited',
+      code: 'rate_limited',
+      message: `Zu viele Anfragen. Bitte in ${waitText(ctx.ttl)} erneut versuchen.`,
+    }),
+  });
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 8, fields: 10 } });
 
   app.decorateRequest('auth', null);
@@ -153,7 +204,13 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     if (pg.code === '23505') return reply.status(409).send({ error: 'duplicate', message: 'Existiert bereits' });
     if (pg.code === '23503') return reply.status(400).send({ error: 'reference', message: 'Verknüpfter Datensatz existiert nicht' });
     if (pg.code === '22P02') return reply.status(400).send({ error: 'invalid_input', message: 'Ungültige Eingabe' });
-    if (pg.code === 'P0001') return reply.status(400).send({ error: err.message, message: err.message });
+    if (pg.code === 'P0001') {
+      // Regeln aus der Datenbank: bekannte Codes mit verständlicher Meldung, alles andere neutral (keine Interna nach außen)
+      const message = DB_RULE_MESSAGES[err.message];
+      if (message) return reply.status(400).send({ error: err.message, message });
+      req.log.warn({ dbRule: err.message, url: req.routeOptions.url }, 'Datenbank-Regel verletzt');
+      return reply.status(400).send({ error: 'rejected', message: 'Die Anfrage konnte nicht ausgeführt werden. Bitte Eingaben prüfen.' });
+    }
     if (err.statusCode && err.statusCode < 500) return reply.status(err.statusCode).send({ error: err.code ?? 'error', message: err.message });
     req.log.error(err);
     return reply.status(500).send({ error: 'internal', message: 'Interner Fehler' });
@@ -186,10 +243,10 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
       root: dist,
       wildcard: true, // neue Build-Dateien ohne Neustart ausliefern
       cacheControl: false, // eigene Header unten
-      setHeaders: (res, path) => {
+      setHeaders: (reply, path) => {
         // Gehashte Bundles dürfen ewig gecacht werden; index.html & Service Worker nie
-        if (/[\\/]assets[\\/]/.test(path)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        else res.setHeader('Cache-Control', 'no-cache');
+        if (/[\\/]assets[\\/]/.test(path)) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+        else reply.header('Cache-Control', 'no-cache');
       },
     });
     app.setNotFoundHandler((req, reply) => {

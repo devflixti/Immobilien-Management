@@ -258,6 +258,8 @@ export interface MailWorker {
   tick(): Promise<number>;
   /** Fällige Termin-Erinnerungen in den Postausgang legen */
   reminders(): Promise<number>;
+  /** Abgelaufene Testphasen sperren */
+  expireTrials(): Promise<number>;
   stop(): void;
 }
 
@@ -337,6 +339,7 @@ export function startMailWorker(
   }
 
   async function reminders(): Promise<number> {
+    await expireTrials();
     try {
       const [r] = await withWorker(sql, (tx) => tx`select appt_send_reminders(make_interval(hours => ${config.APPT_REMINDER_HOURS})) as n`);
       const n = Number(r?.n ?? 0);
@@ -344,6 +347,19 @@ export function startMailWorker(
       return n;
     } catch (e) {
       log.error(e, 'Termin-Erinnerungen');
+      return 0;
+    }
+  }
+
+  /** Abgelaufene Testphasen sperren (läuft mit den Erinnerungen, also etwa jede Minute) */
+  async function expireTrials(): Promise<number> {
+    try {
+      const [r] = await withWorker(sql, (tx) => tx`select platform.expire_trials() as n`);
+      const n = Number(r?.n ?? 0);
+      if (n) log.info({ expiredTrials: n }, 'Testphasen abgelaufen – Verwaltungen gesperrt');
+      return n;
+    } catch (e) {
+      log.error(e, 'Testphasen prüfen');
       return 0;
     }
   }
@@ -367,6 +383,7 @@ export function startMailWorker(
   return {
     tick,
     reminders,
+    expireTrials,
     stop() {
       stopped = true;
       if (timer) clearTimeout(timer);

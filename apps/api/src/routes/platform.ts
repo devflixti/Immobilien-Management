@@ -26,6 +26,7 @@ export async function platformRoutes(app: FastifyInstance) {
       id: r.id,
       name: r.name,
       status: r.status,
+      suspendedReason: r.suspended_reason ?? null,
       trialEndsAt: day(r.trial_ends_at),
       createdAt: iso(r.created_at)!,
       contactEmail: r.contact_email,

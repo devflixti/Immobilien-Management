@@ -12,7 +12,8 @@
 - Verwaltungen laden ihr Team per E-Mail ein oder nutzen ihr **Firmenkonto per SSO** (Microsoft, Google, Keycloak … – jeder OIDC-Anbieter).
 - Passwort-vergessen, E-Mail-Benachrichtigungen (Postausgang mit Wiederholung), CI/CD mit Container-Images und eine Schritt-für-Schritt-Anleitung für den eigenen Server sind fertig.
 - **Termine (Integrationen Stufe 1):** Kalender im Portal mit Export als .ics (iPhone, Outlook, Google), Terminanfrage per E-Mail oder SMS mit „Passt / Passt nicht“-Antwort, die direkt im System landet, Erinnerung vor dem Termin. Mieter:innen wählen selbst: E-Mail, SMS oder gar nicht.
-- **88 automatische Tests** gegen eine echte Datenbank, inklusive vollständigem SSO-Ablauf und Termin-Trennung.
+- **107 automatische Tests** gegen eine echte Datenbank, inklusive vollständigem SSO-Ablauf und Termin-Trennung.
+- **Härtung nach der Projektanalyse (Dezember 2026):** Bibliotheken ohne bekannte Lücken (die CI bricht jetzt bei schweren Lücken ab), Testphasen laufen automatisch ab, Ticket-Eingang mit echten Links und Kartenansicht fürs Handy, keine Einmal-Links im Server-Protokoll, keine Datenbank-Interna in Fehlermeldungen, Fehlermeldungen auf Deutsch.
 
 Darauf baut v0.1 auf: Mieter melden Schäden mit Foto, die Verwaltung bearbeitet und veröffentlicht sie. Dazu kommen Pinnwand mit Sammelterminen, Synergie-Radar, digitaler Zwilling, Adress-Import und DSGVO-Export.
 
@@ -96,6 +97,35 @@ Darauf baut v0.1 auf: Mieter melden Schäden mit Foto, die Verwaltung bearbeitet
 | 2.17 | Interne Anhänge (Angebote, Rechnungen als PDF), Antwortbausteine | Alles an einem Ort, schneller antworten | S |
 | 2.18 | Eigene Nominatim/Overpass-Instanz oder Kontingent-Puffer | OSM-Nutzungsregeln bei vielen Häusern | M |
 
+### Aus der Projektanalyse (Dezember 2026) – noch offen
+
+Sofort-Punkte der Analyse sind erledigt (siehe „Stand heute“). Offen, nach Priorität:
+
+**Vor dem ersten echten Kunden**
+
+| Aufgabe | Warum | Aufwand |
+|---|---|---|
+| Zwei-Faktor-Anmeldung (→ 2.8) | Mitarbeiter-Konten sehen viele persönliche Daten | M |
+| Klick-Tests der Kernabläufe (→ 2.9): melden, bearbeiten, Termin, Einladung | Bisher prüft kein Test die Oberfläche | M |
+| ESLint (inkl. React-Hooks- und Barrierefreiheits-Regeln) in der CI | Fehler früh finden, einheitlicher Code | S |
+| Code-Splitting: Mieter laden das Verwaltungs-Cockpit nicht mit (heute 174 kB gzip beim ersten Aufruf) | Schnellerer Start auf dem Handy | S |
+| Ticket-Eingang mit „weitere laden“ statt fester Grenze von 200 | Große Verwaltungen sehen sonst nicht alle Tickets | S |
+| Server vorab nach JavaScript übersetzen statt `tsx` zur Laufzeit; Source-Maps nicht öffentlich ausliefern | Schnellerer Start, weniger Speicher, kein Quelltext im Browser | S |
+| Rechtstexte (→ 2.10) und Offsite-Backup mit getesteter Wiederherstellung (→ 2.11) | Pflicht vor Echtbetrieb | S |
+| Automatische Update-Vorschläge für Abhängigkeiten (Dependabot/Renovate, wöchentlich) | Lücken werden behoben, bevor die CI rot wird | S |
+
+**Damit sich das Produkt durchsetzt**
+
+| Aufgabe | Warum |
+|---|---|
+| Mehrsprachigkeit für Mieter:innen (DE/EN/TR/AR/RU/PL/UK …) | Viele Mieter:innen sprechen nicht gut Deutsch |
+| Push-Benachrichtigungen (→ 2.14) | Ohne sie wird die App vergessen |
+| Mieter-Massenimport (Wohnung, Name, E-Mail → Einladungen per Mail) und Anbindung an Verwaltungssoftware (Domus, Haufe PowerHaus, Karthago, immoware24) | Größter Stolperstein beim Einstieg großer Verwaltungen |
+| Postfach als Ticket-Eingang (→ Integrationen Stufe 2) | Verwaltungen arbeiten in Outlook |
+| Abrechnung für Kund:innen (→ Phase 4) | Testphasen laufen jetzt ab – danach braucht es einen Bezahlweg |
+| Barrierefreiheit vollständig prüfen lassen (Tastatur, Screenreader, Kontraste) | Qualität und rechtliche Anforderungen |
+| Pilot mit 1–2 echten Häusern | Zeigt, was Verwalter und Mieter wirklich vermissen |
+
 ## Integrationen – Postfach & Kalender 💡 (größter Hebel)
 
 Hauslotse dorthin bringen, wo Verwaltungen ohnehin arbeiten. Entwürfe, Begründung und Sicherheitsregeln: **[docs/architektur.html](docs/architektur.html)** (Abschnitt „Outlook, Kalender & Co.“).
@@ -150,4 +180,5 @@ Die Zeitangaben sind grobe Schätzungen. SMS kosten ca. 7,5–8 ct pro Nachricht
 | 2026-12 | Betreiber:innen sehen nur Kennzahlen, keine Inhalte der Verwaltungen | Auftragsverarbeitung: so wenig Zugriff wie möglich; Rechte nur per Server-CLI |
 | 2026-12 | Transaktionaler Postausgang in Postgres (eigene DB-Rolle) statt Queue-Dienst | Mail entsteht in derselben Transaktion wie die Aktion – keine verlorenen oder doppelten Mails, keine weitere Infrastruktur |
 | 2026-12 | Kein Databricks/Data-Lake, kein Kubernetes | Datenmengen einer Hausverwaltung passen in Postgres; ein Server reicht für Hunderte Häuser |
+| 2026-12 | Testphasen-Ablauf als Sperre mit Grund (`trial_expired`), ausgelöst vom Hintergrund-Worker | Alle Regeln für gesperrte Verwaltungen (Login, Mails, SMS, Einladungen) greifen ohne doppelte Logik; Verlängern öffnet den Zugang wieder |
 | 2026-12 | Hetzner (DE) + GHCR-Images + docker compose | Günstig, DSGVO-freundlich, verständlich; Umzug auf Managed-Postgres später ohne Code-Änderung |

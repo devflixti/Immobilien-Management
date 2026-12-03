@@ -47,9 +47,9 @@ jobs:
         run: pnpm --filter @hauslotse/api test
       - name: Web-Build
         run: pnpm --filter @hauslotse/web build
+      # Schwere Lücken (high/critical) in Laufzeit-Abhängigkeiten stoppen den Build: kein Image mit bekannter Lücke.
       - name: Abhängigkeiten auf bekannte Lücken prüfen
         run: pnpm audit --prod --audit-level high
-        continue-on-error: true
 
   image:
     needs: test

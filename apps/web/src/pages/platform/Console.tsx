@@ -98,8 +98,8 @@ function Orgs() {
                     <div className="subtle" style={{ fontSize: 12 }}>seit {dateShort(o.createdAt)}</div>
                   </td>
                   <td>
-                    <span className={`badge ${STATUS[o.status].cls}`}>{STATUS[o.status].label}</span>
-                    {o.status === 'trial' && o.trialEndsAt && <div className="subtle" style={{ fontSize: 12, marginTop: 2 }}>bis {dateShort(o.trialEndsAt)}</div>}
+                    <span className={`badge ${STATUS[o.status].cls}`}>{trialExpired(o) ? 'Abgelaufen' : STATUS[o.status].label}</span>
+                    {(o.status === 'trial' || trialExpired(o)) && o.trialEndsAt && <div className="subtle" style={{ fontSize: 12, marginTop: 2 }}>{trialExpired(o) ? 'Testphase bis' : 'bis'} {dateShort(o.trialEndsAt)}</div>}
                   </td>
                   <td>
                     {o.admins.slice(0, 2).map((a) => <div key={a.email} style={{ fontSize: 13 }}>{a.name}<div className="subtle" style={{ fontSize: 12 }}>{a.email}</div></div>)}
@@ -114,7 +114,7 @@ function Orgs() {
                       {memberOf.has(o.id) && me?.organization.id !== o.id && (
                         <button className="btn btn--sm btn--ghost" onClick={() => void switchOrg(o.id)}>Öffnen</button>
                       )}
-                      {o.status === 'trial' && (
+                      {(o.status === 'trial' || trialExpired(o)) && (
                         <>
                           <button className="btn btn--sm" onClick={() => upd.mutate({ id: o.id, status: 'active' })}>Aktivieren</button>
                           <button className="btn btn--sm btn--ghost" onClick={() => upd.mutate({ id: o.id, trialEndsAt: plusDays(o.trialEndsAt, 14) })}>+14 Tage</button>
@@ -124,7 +124,7 @@ function Orgs() {
                         <button className="btn btn--sm btn--ghost" onClick={() => confirm(`„${o.name}“ sperren? Alle Nutzer:innen werden sofort abgemeldet; Daten bleiben erhalten.`) && upd.mutate({ id: o.id, status: 'suspended' })}>Sperren</button>
                       ) : (
                         <>
-                          <button className="btn btn--sm" onClick={() => upd.mutate({ id: o.id, status: 'active' })}>Entsperren</button>
+                          {!trialExpired(o) && <button className="btn btn--sm" onClick={() => upd.mutate({ id: o.id, status: 'active' })}>Entsperren</button>}
                           <button
                             className="btn btn--sm btn--danger"
                             onClick={() => {
@@ -151,6 +151,8 @@ function useAuthOrgs() {
   const { session } = useAuth();
   return (session?.organizations ?? []).map((o) => o.id);
 }
+
+const trialExpired = (o: PlatformOrgDTO) => o.status === 'suspended' && o.suspendedReason === 'trial_expired';
 
 function plusDays(isoDate: string | null, days: number) {
   const base = isoDate && new Date(isoDate) > new Date() ? new Date(isoDate) : new Date();

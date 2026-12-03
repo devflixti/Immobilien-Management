@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState, type MouseEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CATEGORIES, CATEGORY_ICON, CATEGORY_LABEL, COMMON_AREA_LABEL, TICKET_STATUS, TICKET_STATUS_LABEL, type BuildingDTO, type TicketDTO } from '@hauslotse/shared';
 import { api, qs } from '../../lib/api';
@@ -61,35 +61,47 @@ export function Inbox() {
         <div className="card"><Empty icon="🎉" title="Keine Tickets">Mit diesen Filtern ist alles erledigt.</Empty></div>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table table--cards">
             <thead>
               <tr><th>Nr.</th><th>Meldung</th><th>Haus / Ort</th><th>Status</th><th>Zuständig</th><th>Gemeldet</th></tr>
             </thead>
             <tbody>
-              {q.data!.map((t) => (
-                <tr key={t.id} className={`clickable ${t.priority === 'emergency' ? 'is-emergency' : ''}`} onClick={() => nav(`/tickets/${t.id}`)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && nav(`/tickets/${t.id}`)}>
-                  <td className="mono subtle">#{t.number}</td>
-                  <td>
-                    <div className="row" style={{ gap: 10 }}>
-                      <span style={{ fontSize: 20 }}>{CATEGORY_ICON[t.category]}</span>
-                      <div>
-                        <div style={{ fontWeight: 600 }}>{t.title}</div>
-                        <div className="row row--wrap subtle" style={{ gap: 6 }}>
-                          <span>{t.reporter?.name}</span>
-                          {t.attachmentCount > 0 && <span>📷 {t.attachmentCount}</span>}
-                          {t.commentCount > 0 && <span>💬 {t.commentCount}</span>}
-                          {t.isPublic && <span className="badge badge--public">📣 {t.affectedCount}</span>}
-                          {t.boardPostId && <span className="badge badge--accent">🧰</span>}
+              {q.data!.map((t) => {
+                const href = `/tickets/${t.id}`;
+                // Ganze Zeile anklickbar; der Titel ist ein echter Link (Tastatur, Screenreader, Strg-/Mittelklick → neuer Tab)
+                const open = (e: MouseEvent) => {
+                  if ((e.target as HTMLElement).closest('a, button')) return;
+                  if (e.ctrlKey || e.metaKey || e.button === 1) window.open(href, '_blank', 'noopener');
+                  else if (e.button === 0) nav(href);
+                };
+                const place = `${t.unitLabel ?? (t.commonArea ? COMMON_AREA_LABEL[t.commonArea] : '')}${t.room ? ` · ${t.room}` : ''}`;
+                return (
+                  <tr key={t.id} className={`clickable ${t.priority === 'emergency' ? 'is-emergency' : ''}`} onClick={open} onAuxClick={open}>
+                    <td className="c-nr mono subtle">#{t.number}</td>
+                    <td className="c-main">
+                      <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+                        <span style={{ fontSize: 20 }} aria-hidden>{CATEGORY_ICON[t.category]}</span>
+                        <div>
+                          <Link to={href} className="rowlink">{t.title}</Link>
+                          <div className="row row--wrap subtle" style={{ gap: 6 }}>
+                            <span>{t.reporter?.name}</span>
+                            {t.attachmentCount > 0 && <span aria-label={`${t.attachmentCount} Fotos`}>📷 {t.attachmentCount}</span>}
+                            {t.commentCount > 0 && <span aria-label={`${t.commentCount} Kommentare`}>💬 {t.commentCount}</span>}
+                            {t.isPublic && <span className="badge badge--public" aria-label={`öffentlich, ${t.affectedCount} weitere Betroffene`}>📣 {t.affectedCount}</span>}
+                            {t.boardPostId && <span className="badge badge--accent" aria-label="Teil eines Sammeltermins">🧰</span>}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </td>
-                  <td><div>{t.buildingName}</div><div className="subtle">{t.unitLabel ?? (t.commonArea ? COMMON_AREA_LABEL[t.commonArea] : '')}{t.room ? ` · ${t.room}` : ''}</div></td>
-                  <td><div className="stack" style={{ ['--gap' as string]: '4px', alignItems: 'flex-start' }}><StatusBadge status={t.status} /><PriorityBadge priority={t.priority} /></div></td>
-                  <td className="subtle">{t.assignee?.name ?? '—'}{t.contractor ? <div>👷 {t.contractor}</div> : null}</td>
-                  <td className="subtle nowrap">{relTime(t.createdAt)}</td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="c-place"><div>{t.buildingName}</div>{place && <div className="subtle">{place}</div>}</td>
+                    <td className="c-status"><div className="badges"><StatusBadge status={t.status} /><PriorityBadge priority={t.priority} /></div></td>
+                    <td className={`c-assignee subtle ${!t.assignee && !t.contractor ? 'is-empty' : ''}`}>
+                      {t.assignee?.name ?? '—'}{t.contractor ? <div>👷 {t.contractor}</div> : null}
+                    </td>
+                    <td className="c-date subtle nowrap">{relTime(t.createdAt)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

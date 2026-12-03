@@ -3,7 +3,7 @@
  * automatisch gedreht, verkleinert und als WebP neu kodiert. Dabei fallen sämtliche
  * Metadaten weg – insbesondere GPS-Koordinaten und Gerätedaten aus dem EXIF (Datenschutz).
  */
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 import { badRequest } from '../lib/errors.js';
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -17,7 +17,7 @@ export interface ProcessedImage {
 }
 
 export async function processImage(input: Buffer): Promise<ProcessedImage> {
-  let meta: sharp.Metadata;
+  let meta: Metadata;
   try {
     meta = await sharp(input, { limitInputPixels: 60_000_000 }).metadata();
   } catch {
