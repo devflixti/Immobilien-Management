@@ -35,6 +35,14 @@ const env = z
     MAIL_FROM: z.string().default('Hauslotse <no-reply@localhost>'),
     /** Versand-Worker im API-Prozess starten (bei mehreren Instanzen ist das dank SKIP LOCKED unkritisch) */
     MAIL_WORKER: bool('true'),
+    /** SMS-Anbieter: seven://API_KEY · twilio://SID:TOKEN@ABSENDER · mail: (Testpostfach) · log: */
+    SMS_URL: z.string().optional(),
+    /** Absendername (max. 11 Zeichen, Buchstaben/Ziffern) */
+    SMS_FROM: z.string().regex(/^[A-Za-z0-9 ]{1,11}$/).default('Hauslotse'),
+    /** Erlaubte Ländervorwahlen für SMS (Schutz vor teuren Auslandszielen) */
+    SMS_ALLOWED_PREFIXES: z.string().default('+49,+43,+41'),
+    /** Erinnerung so viele Stunden vor einem Termin */
+    APPT_REMINDER_HOURS: z.coerce.number().min(1).max(168).default(24),
     /** Nur für Tests/lokale Identitätsanbieter ohne HTTPS */
     OIDC_ALLOW_INSECURE: bool('false'),
   })

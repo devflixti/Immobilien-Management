@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import {
+  APPT_CHANNELS,
   changePasswordSchema,
   loginSchema,
   redeemInviteSchema,
@@ -10,7 +12,9 @@ import {
   type OrgMembershipDTO,
   type Role,
   type Session,
+  type UserPrefs,
 } from '@hauslotse/shared';
+import { maskPhone, normalizePhone, smsAvailable } from '../services/sms.js';
 import { config } from '../config.js';
 import { withCtx, ANON, operatorCtx, type Tx } from '../db.js';
 import { badRequest, conflict, forbidden, unauthorized, HttpError } from '../lib/errors.js';
@@ -57,15 +61,15 @@ async function orgList(tx: Tx, userId: string, currentOrg: string | null): Promi
   return rows.map((o) => ({ id: o.org_id, name: o.org_name, role: o.role as Role, current: o.org_id === currentOrg }));
 }
 
-async function emailPref(tx: Tx) {
-  const [r] = await tx`select email_notifications from users where id = app_user_id()`;
-  return r ? (r.email_notifications as boolean) : true;
+async function prefs(tx: Tx): Promise<UserPrefs> {
+  const [r] = await tx`select * from auth.my_prefs()`;
+  return { emailNotifications: r?.email_notifications ?? true, apptChannel: r?.appt_channel ?? 'email', smsPhone: r?.sms_phone ?? null };
 }
 
 export async function loadOperatorMe(tx: Tx, s: SessionInfo): Promise<OperatorMe> {
   return {
     operatorOnly: true,
-    user: { ...s.user, emailNotifications: true },
+    user: { ...s.user, ...(await prefs(tx)) },
     isOperator: true,
     organizations: await orgList(tx, s.userId, null),
     csrfToken: s.csrfToken,
@@ -81,9 +85,11 @@ export async function loadMe(tx: Tx, a: AuthInfo): Promise<Me> {
         where t.user_id = ${a.userId} and t.start_date <= current_date and (t.end_date is null or t.end_date > current_date)
         order by b.name, u.label`
       : [];
+  const [org] = await tx`select sms_enabled from organizations where id = ${a.orgId}`;
   return {
-    user: { ...a.user, emailNotifications: await emailPref(tx) },
-    organization: a.org,
+    user: { ...a.user, ...(await prefs(tx)) },
+    organization: { ...a.org, smsEnabled: !!org?.sms_enabled },
+    features: { sms: smsAvailable() },
     role: a.role,
     isOperator: a.isOperator,
     organizations: await orgList(tx, a.userId, a.orgId),
@@ -186,12 +192,51 @@ export async function authRoutes(app: FastifyInstance) {
         name: z.string().trim().min(1).max(120).optional(),
         phone: z.string().trim().max(40).nullable().optional(),
         emailNotifications: z.boolean().optional(),
+        apptChannel: z.enum(APPT_CHANNELS).optional(),
       })
       .parse(req.body);
-    await req.db((tx) => tx`update users set name = coalesce(${body.name ?? null}, name),
-      phone = ${body.phone === undefined ? tx`phone` : body.phone || null},
-      email_notifications = coalesce(${body.emailNotifications ?? null}, email_notifications)
-      where id = ${a.userId}`);
+    await req.db(async (tx) => {
+      if (body.apptChannel === 'sms') {
+        const p = await prefs(tx);
+        const [o] = await tx`select sms_enabled from organizations where id = ${a.orgId}`;
+        if (!p.smsPhone || !o?.sms_enabled || !smsAvailable()) throw badRequest('sms_not_ready', 'Bitte zuerst eine Handynummer bestätigen');
+      }
+      await tx`update users set name = coalesce(${body.name ?? null}, name),
+        phone = ${body.phone === undefined ? tx`phone` : body.phone || null},
+        email_notifications = coalesce(${body.emailNotifications ?? null}, email_notifications),
+        appt_channel = coalesce(${body.apptChannel ?? null}, appt_channel)
+        where id = ${a.userId}`;
+    });
+    return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- SMS-Nummer bestätigen
+  app.post('/me/sms/start', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req) => {
+    requireAuth(req);
+    const { phone } = z.object({ phone: z.string().trim().min(5).max(40) }).parse(req.body);
+    if (!smsAvailable()) throw badRequest('sms_disabled', 'SMS ist auf diesem Server nicht eingerichtet');
+    const e164 = normalizePhone(phone);
+    if (!e164) throw badRequest('invalid_phone', `Bitte eine Handynummer aus ${config.SMS_ALLOWED_PREFIXES.split(',').join(', ')} angeben, z. B. 0170 1234567`);
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const [r] = await req.db((tx) => tx`select auth.sms_verify_start(${e164}, ${code}) as res`);
+    const res = String(r?.res);
+    if (res === 'sms_disabled') throw badRequest('sms_disabled', 'Ihre Hausverwaltung bietet SMS nicht an');
+    if (res === 'rate_user') throw new HttpError(429, 'rate_limited', 'Zu viele Codes angefordert. Bitte in einer Stunde erneut versuchen.');
+    if (res === 'rate_org') throw new HttpError(429, 'rate_limited', 'Heute wurden schon sehr viele Codes verschickt. Bitte morgen erneut versuchen.');
+    return { ok: true, phone: maskPhone(e164) };
+  });
+
+  app.post('/me/sms/confirm', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (req) => {
+    requireAuth(req);
+    const { code } = z.object({ code: z.string().trim().regex(/^\d{6}$/, '6 Ziffern') }).parse(req.body);
+    const [r] = await req.db((tx) => tx`select auth.sms_verify_confirm(${code}) as ok`);
+    if (!r?.ok) throw badRequest('code_invalid', 'Der Code stimmt nicht oder ist abgelaufen');
+    return { ok: true };
+  });
+
+  app.delete('/me/sms', async (req) => {
+    requireAuth(req);
+    await req.db((tx) => tx`select auth.sms_remove()`);
     return { ok: true };
   });
 
@@ -220,7 +265,9 @@ export async function authRoutes(app: FastifyInstance) {
       const comments = await tx`select * from tenant_ticket_comments where is_mine`;
       const affected = await tx`select ticket_id, note, created_at from ticket_affected where user_id = ${a.userId}`;
       const notifications = await tx`select kind, title, body, created_at, read_at from notifications`;
-      return { me: { ...me, csrfToken: undefined }, tickets, comments, affected, notifications };
+      const appointments = await tx`select id, title, contractor, note, starts_at, ends_at, status, building_name, address, unit_label,
+        response, response_note, responded_at from tenant_appointments`;
+      return { me: { ...me, csrfToken: undefined }, tickets, comments, affected, notifications, appointments };
     });
     reply.header('Content-Disposition', 'attachment; filename="hauslotse-meine-daten.json"');
     return { exportedAt: new Date().toISOString(), ...data };

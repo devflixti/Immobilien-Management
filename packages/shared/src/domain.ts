@@ -197,3 +197,12 @@ export const EMERGENCY_HINTS: Partial<Record<Category, string[]>> = {
   ],
   heating: ['Gasgeruch? Keine Schalter betätigen, Fenster öffnen, Haus verlassen, 112 bzw. Gas-Notdienst anrufen.'],
 };
+
+// ------------------------------------------------------------------ Termine
+/** Wie jemand über Termine informiert werden möchte */
+export const APPT_CHANNELS = ['email', 'sms', 'none'] as const;
+export type ApptChannel = (typeof APPT_CHANNELS)[number];
+export const APPT_CHANNEL_LABEL: Record<ApptChannel, string> = { email: 'E-Mail', sms: 'SMS', none: 'Nur im Portal' };
+export type ApptResponse = 'pending' | 'accepted' | 'declined';
+export const APPT_RESPONSE_LABEL: Record<ApptResponse, string> = { pending: 'Offen', accepted: 'Passt', declined: 'Passt nicht' };
+export type ApptStatus = 'planned' | 'cancelled';

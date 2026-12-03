@@ -255,3 +255,53 @@ export const ssoConfigSchema = z.object({
   autoProvision: z.boolean().default(false),
   defaultRole: z.enum(['manager', 'caretaker']).default('caretaker'),
 });
+
+// ------------------------------------------------------------------ Termine
+const dt = z.string().datetime({ offset: true });
+const apptTimes = <T extends { startsAt?: string; endsAt?: string }>(v: T) =>
+  !v.startsAt || !v.endsAt || (new Date(v.endsAt) > new Date(v.startsAt) && +new Date(v.endsAt) - +new Date(v.startsAt) <= 14 * 86400_000);
+
+export const appointmentCreateSchema = z
+  .object({
+    ticketId: uuid.optional().nullable(),
+    buildingId: uuid.optional().nullable(),
+    /** Für alle Teilnehmenden sichtbar – neutral formulieren */
+    title: text(140),
+    contractor: optText(120),
+    note: optText(1000),
+    startsAt: dt,
+    endsAt: dt,
+    /** true: „Passt / Passt nicht“ erbitten · false: nur informieren */
+    needsConfirmation: z.boolean().default(true),
+    participantIds: z.array(uuid).max(300).default([]),
+    notify: z.boolean().default(true),
+  })
+  .refine((v) => !!v.ticketId || !!v.buildingId, { message: 'Ticket oder Haus angeben', path: ['buildingId'] })
+  .refine(apptTimes, { message: 'Ende muss nach dem Beginn liegen (höchstens 14 Tage)', path: ['endsAt'] });
+
+export const appointmentUpdateSchema = z
+  .object({
+    title: text(140).optional(),
+    contractor: optText(120),
+    note: optText(1000),
+    startsAt: dt.optional(),
+    endsAt: dt.optional(),
+    needsConfirmation: z.boolean().optional(),
+    addParticipantIds: z.array(uuid).max(300).default([]),
+    removeParticipantIds: z.array(uuid).max(300).default([]),
+    notify: z.boolean().default(true),
+  })
+  .refine(apptTimes, { message: 'Ende muss nach dem Beginn liegen (höchstens 14 Tage)', path: ['endsAt'] });
+
+export const appointmentRespondSchema = z.object({
+  answer: z.enum(['accepted', 'declined']),
+  note: optText(500),
+});
+
+export const appointmentListQuery = z.object({
+  from: dt.optional(),
+  to: dt.optional(),
+  ticketId: uuid.optional(),
+  buildingId: uuid.optional(),
+  includeCancelled: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+});

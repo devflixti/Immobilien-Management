@@ -10,8 +10,10 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import type { FastifyBaseLogger } from 'fastify';
 import { config } from '../config.js';
 import { withWorker, type Sql, type Tx } from '../db.js';
+import { buildIcs, icsFilename } from '../lib/ics.js';
+import { createSmsSender, type SmsSender } from './sms.js';
 
-export type MailTemplate = 'notification' | 'staff_invite' | 'org_invite' | 'password_reset' | 'tenant_invite';
+export type MailTemplate = 'notification' | 'staff_invite' | 'org_invite' | 'password_reset' | 'tenant_invite' | 'appointment';
 
 export interface MailJob {
   orgId?: string | null;
@@ -44,10 +46,33 @@ const abs = (link: unknown) => {
 const dateDe = (iso: unknown) => (iso ? new Date(String(iso)).toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' }) : '');
 const ROLE_DE: Record<string, string> = { admin: 'Administrator:in', manager: 'Verwalter:in', caretaker: 'Hausmeister:in' };
 
-export interface Rendered { subject: string; text: string; html: string }
+export interface Rendered { subject: string; text: string; html: string; attachments?: Array<{ filename: string; content: string; contentType: string }> }
 
-function layout(opts: { preheader: string; heading: string; paragraphs: string[]; cta?: { label: string; url: string }; footer: string }): { text: string; html: string } {
-  const text = [opts.heading, '', ...opts.paragraphs, ...(opts.cta ? ['', `${opts.cta.label}: ${opts.cta.url}`] : []), '', '—', opts.footer].join('\n');
+/** Termin-Zeiten immer in deutscher Zeit, egal wo der Server läuft */
+const TZ = 'Europe/Berlin';
+export const apptDay = (iso: unknown) => new Date(String(iso)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ });
+const apptDayShort = (iso: unknown) => new Date(String(iso)).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: TZ });
+const apptTime = (iso: unknown) => new Date(String(iso)).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+export const apptWhen = (d: { startsAt: unknown; endsAt: unknown }) => {
+  const sameDay = apptDayShort(d.startsAt) === apptDayShort(d.endsAt);
+  return sameDay
+    ? `${apptDay(d.startsAt)}, ${apptTime(d.startsAt)}–${apptTime(d.endsAt)} Uhr`
+    : `${apptDay(d.startsAt)}, ${apptTime(d.startsAt)} Uhr bis ${apptDay(d.endsAt)}, ${apptTime(d.endsAt)} Uhr`;
+};
+const berlinDate = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: TZ });
+const relDay = (iso: unknown) => {
+  const d = berlinDate(new Date(String(iso)));
+  if (d === berlinDate(new Date())) return 'heute';
+  if (d === berlinDate(new Date(Date.now() + 86400_000))) return 'morgen';
+  return `am ${apptDayShort(iso)}`;
+};
+
+interface Cta { label: string; url: string; secondary?: boolean }
+
+function layout(opts: { preheader: string; heading: string; paragraphs: string[]; cta?: Cta; ctas?: Cta[]; footer: string }): { text: string; html: string } {
+  const ctas = opts.ctas ?? (opts.cta ? [opts.cta] : []);
+  opts = { ...opts, cta: ctas[0] };
+  const text = [opts.heading, '', ...opts.paragraphs, ...(ctas.length ? ['', ...ctas.map((c) => `${c.label}: ${c.url}`)] : []), '', '—', opts.footer].join('\n');
   const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(opts.heading)}</title></head>
 <body style="margin:0;background:#efece6;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1c1c1e">
 <span style="display:none;max-height:0;overflow:hidden">${esc(opts.preheader)}</span>
@@ -56,7 +81,7 @@ function layout(opts: { preheader: string; heading: string; paragraphs: string[]
 <tr><td style="font-weight:700;font-size:15px;color:#e4572e;padding-bottom:14px">🏠 Hauslotse</td></tr>
 <tr><td style="font-size:22px;font-weight:700;line-height:1.25;padding-bottom:12px">${esc(opts.heading)}</td></tr>
 ${opts.paragraphs.map((p) => `<tr><td style="font-size:15px;line-height:1.55;padding-bottom:10px">${esc(p).replace(/\n/g, '<br>')}</td></tr>`).join('')}
-${opts.cta ? `<tr><td style="padding:14px 0 18px"><a href="${esc(opts.cta.url)}" style="background:#e4572e;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px;display:inline-block">${esc(opts.cta.label)}</a></td></tr>
+${opts.cta ? `<tr><td style="padding:14px 0 18px">${ctas.map((c) => `<a href="${esc(c.url)}" style="${c.secondary ? 'background:#fff;color:#1c1c1e;border:1px solid #d6d0c4' : 'background:#e4572e;color:#fff;border:1px solid #e4572e'};text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px;display:inline-block;margin:0 8px 8px 0">${esc(c.label)}</a>`).join('')}</td></tr>
 <tr><td style="font-size:12px;color:#77726a;word-break:break-all">Falls der Knopf nicht funktioniert: ${esc(opts.cta.url)}</td></tr>` : ''}
 <tr><td style="border-top:1px solid #e6e1d8;margin-top:18px;padding-top:14px;font-size:12px;color:#77726a">${esc(opts.footer)}</td></tr>
 </table></td></tr></table></body></html>`;
@@ -136,8 +161,94 @@ export function renderMail(template: string, d: Record<string, unknown>): Render
           footer: `${d.orgName} · Bei Notfällen (Wasser, Gas, Strom) bitte direkt anrufen.`,
         }),
       };
+    case 'appointment':
+      return renderAppointmentMail(d);
     default:
       throw new Error(`Unbekannte Mail-Vorlage: ${template}`);
+  }
+}
+
+/** Die .ics-Datei eines Termins aus den Daten im Postausgang */
+export function appointmentIcs(d: Record<string, unknown>): string {
+  return buildIcs([{
+    id: String(d.apptId),
+    sequence: Number(d.sequence ?? 0),
+    status: d.kind === 'cancelled' || d.status === 'cancelled' ? 'cancelled' : 'planned',
+    title: `${d.title}${d.contractor ? ` (${d.contractor})` : ''}`,
+    startsAt: String(d.startsAt),
+    endsAt: String(d.endsAt),
+    location: [d.address, d.unitLabel].filter(Boolean).join(' · '),
+    description: [d.note ? `Hinweis: ${d.note}` : '', `Hausverwaltung: ${d.orgName}`, d.link ? `Zusagen/absagen: ${abs(d.link)}` : ''].filter(Boolean).join('\n'),
+    alarmMinutes: d.kind === 'cancelled' ? 0 : 120,
+  }]);
+}
+
+function renderAppointmentMail(d: Record<string, unknown>): Rendered {
+  const kind = String(d.kind);
+  const ask = !!d.needsConfirmation && kind !== 'cancelled';
+  const answered = d.response === 'accepted' || d.response === 'declined';
+  const when = apptWhen(d as { startsAt: unknown; endsAt: unknown });
+  const where = [d.address, d.unitLabel ? `Wohnung ${d.unitLabel}` : ''].filter(Boolean).join(' · ');
+  const facts = [`📅 ${when}`, `📍 ${where}`, d.contractor ? `🔧 ${d.contractor}` : ''].filter(Boolean).join('\n');
+  const link = abs(d.link);
+  const head: Record<string, [string, string]> = {
+    request: [`Terminanfrage: ${d.title}`, 'Passt Ihnen dieser Termin?'],
+    info: [`Termin: ${d.title}`, 'Ein Termin ist geplant'],
+    changed: [`Termin geändert: ${d.title}`, 'Der Termin hat sich geändert'],
+    cancelled: [`Termin abgesagt: ${d.title}`, 'Der Termin ist abgesagt'],
+    reminder: [`Erinnerung: ${d.title} ${relDay(d.startsAt)}`, `Erinnerung: Termin ${relDay(d.startsAt)}`],
+  };
+  const [subject, heading] = head[kind] ?? head.info!;
+  const paragraphs = [
+    `Guten Tag ${d.name ?? ''},`.replace(' ,', ','),
+    kind === 'cancelled'
+      ? `der folgende Termin („${d.title}“) findet nicht statt. Wir melden uns mit einem neuen Termin.`
+      : kind === 'changed'
+        ? `der Termin „${d.title}“ wurde geändert. Es gilt jetzt:`
+        : `für „${d.title}“ ist folgender Termin geplant:`,
+    facts,
+    d.note && kind !== 'cancelled' ? `Hinweis der Hausverwaltung: ${d.note}` : '',
+    ask && kind !== 'reminder' ? 'Bitte geben Sie kurz Bescheid, ob der Termin passt – ein Klick genügt. Sie brauchen dafür kein Passwort.' : '',
+    ask && kind === 'reminder' ? (answered && d.response === 'accepted' ? 'Danke für Ihre Zusage. Passt es doch nicht mehr? Dann sagen Sie bitte kurz Bescheid.' : 'Bitte sagen Sie kurz Bescheid, ob es passt.') : '',
+    !ask && kind !== 'cancelled' ? 'Bitte sorgen Sie dafür, dass die Wohnung bzw. der betroffene Bereich zugänglich ist.' : '',
+    kind === 'cancelled' ? 'Im Anhang finden Sie die Absage für Ihren Kalender – damit verschwindet der Eintrag.' : 'Mit dem Anhang (Termin.ics) übernehmen Sie den Termin mit einem Tipp in Ihren Kalender (iPhone, Android, Outlook).',
+  ].filter(Boolean);
+  const ctas: Cta[] = ask
+    ? [{ label: 'Passt', url: `${link}?a=yes` }, { label: 'Passt nicht', url: `${link}?a=no`, secondary: true }]
+    : kind === 'cancelled' ? [] : [{ label: 'Termin ansehen', url: link }];
+  return {
+    subject: `[${d.orgName}] ${subject}`.slice(0, 200),
+    ...layout({
+      preheader: `${when} · ${where}`,
+      heading,
+      paragraphs,
+      ctas,
+      footer: `${d.orgName}${d.emergencyPhone ? ` · Notfall: ${d.emergencyPhone}` : ''} · Wie Sie über Termine informiert werden (E-Mail, SMS oder nur im Portal), stellen Sie im Portal unter „Profil“ ein.`,
+    }),
+    attachments: [{ filename: icsFilename(String(d.title), String(d.startsAt)), content: appointmentIcs(d), contentType: 'text/calendar; charset=utf-8; method=PUBLISH' }],
+  };
+}
+
+// ------------------------------------------------------------------------------------ SMS-Texte
+
+const cut = (s: unknown, n: number) => { const t = String(s ?? '').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+const shortAddr = (a: unknown) => cut(String(a ?? '').split(',')[0]!.replace(/straße\b/i, 'str.').replace(/Straße\b/, 'Str.'), 28);
+
+/** Kurz halten: über 160 Zeichen (bzw. 70 mit Sonderzeichen) kostet die SMS doppelt. */
+export function renderSms(template: string, d: Record<string, unknown>): string {
+  const org = cut(d.orgName, 28);
+  if (template === 'sms_code') return `${d.code} ist Ihr Bestätigungscode für Hauslotse (${org}). Gilt 10 Minuten.`;
+  if (template !== 'appointment_sms') throw new Error(`Unbekannte SMS-Vorlage: ${template}`);
+  const time = `${apptTime(d.startsAt)}–${apptTime(d.endsAt)}`;
+  const t = cut(d.title, 36);
+  const url = abs(d.link);
+  const ask = !!d.needsConfirmation;
+  switch (String(d.kind)) {
+    case 'request': return `${org}: Termin "${t}" ${relDay(d.startsAt)} ${time}, ${shortAddr(d.address)}. Passt es? ${url}`;
+    case 'info': return `${org}: Termin "${t}" ${relDay(d.startsAt)} ${time}, ${shortAddr(d.address)}. Details: ${url}`;
+    case 'changed': return `${org}: Termin "${t}" geändert, jetzt ${relDay(d.startsAt)} ${time}. ${ask ? 'Passt es? ' : ''}${url}`;
+    case 'cancelled': return `${org}: Termin "${t}" ${relDay(d.startsAt)} ${time} ist abgesagt.`;
+    default: return `${org}: Erinnerung – ${relDay(d.startsAt)} ${time} "${t}", ${shortAddr(d.address)}.${ask ? ` Passt nicht? ${url}` : ''}`;
   }
 }
 
@@ -145,6 +256,8 @@ export function renderMail(template: string, d: Record<string, unknown>): Render
 
 export interface MailWorker {
   tick(): Promise<number>;
+  /** Fällige Termin-Erinnerungen in den Postausgang legen */
+  reminders(): Promise<number>;
   stop(): void;
 }
 
@@ -152,8 +265,13 @@ export function createTransport(): Transporter | null {
   return config.SMTP_URL ? nodemailer.createTransport(config.SMTP_URL) : null;
 }
 
-export function startMailWorker(sql: Sql, log: FastifyBaseLogger, opts: { intervalMs?: number; transport?: Transporter | null } = {}): MailWorker {
+export function startMailWorker(
+  sql: Sql,
+  log: FastifyBaseLogger,
+  opts: { intervalMs?: number; reminderIntervalMs?: number; transport?: Transporter | null; sms?: SmsSender | null; autostart?: boolean } = {},
+): MailWorker {
   const transport = opts.transport === undefined ? createTransport() : opts.transport;
+  const sms = opts.sms === undefined ? createSmsSender({ mailTransport: transport, log: (m) => log.info(m) }) : opts.sms;
   let stopped = false;
   let running = false;
   if (!transport) {
@@ -171,9 +289,15 @@ export function startMailWorker(sql: Sql, log: FastifyBaseLogger, opts: { interv
           where (status = 'pending' and next_attempt_at <= now())
              or (status = 'sending' and next_attempt_at < now() - interval '10 minutes')
           order by id limit 20 for update skip locked)
-        returning id, to_email, to_name, template, data, attempts`);
+        returning id, channel, to_email, to_phone, to_name, template, data, attempts`);
       for (const j of jobs) {
         try {
+          if (j.channel === 'sms') {
+            if (!sms) throw new Error('SMS nicht konfiguriert (SMS_URL)');
+            await sms.send({ to: j.to_phone, text: renderSms(j.template, j.data) });
+            await withWorker(sql, (tx) => tx`update email_outbox set status = 'sent', sent_at = now(), data = '{}', last_error = null where id = ${j.id}`);
+            continue;
+          }
           const m = renderMail(j.template, j.data);
           if (transport) {
             await transport.sendMail({
@@ -182,6 +306,7 @@ export function startMailWorker(sql: Sql, log: FastifyBaseLogger, opts: { interv
               subject: m.subject,
               text: m.text,
               html: m.html,
+              attachments: m.attachments,
               headers: { 'Auto-Submitted': 'auto-generated' },
             });
           } else if (config.isProd) {
@@ -211,18 +336,41 @@ export function startMailWorker(sql: Sql, log: FastifyBaseLogger, opts: { interv
     }
   }
 
+  async function reminders(): Promise<number> {
+    try {
+      const [r] = await withWorker(sql, (tx) => tx`select appt_send_reminders(make_interval(hours => ${config.APPT_REMINDER_HOURS})) as n`);
+      const n = Number(r?.n ?? 0);
+      if (n) log.info({ reminders: n }, 'Termin-Erinnerungen eingereiht');
+      return n;
+    } catch (e) {
+      log.error(e, 'Termin-Erinnerungen');
+      return 0;
+    }
+  }
+
   const interval = opts.intervalMs ?? 3000;
+  const remInterval = opts.reminderIntervalMs ?? 60_000;
   let timer: NodeJS.Timeout | null = null;
+  let remTimer: NodeJS.Timeout | null = null;
   const loop = () => {
     if (stopped) return;
     timer = setTimeout(() => void tick().finally(loop), interval);
   };
-  loop();
+  const remLoop = () => {
+    if (stopped) return;
+    remTimer = setTimeout(() => void reminders().finally(remLoop), remInterval);
+  };
+  if (opts.autostart !== false) {
+    loop();
+    remLoop();
+  }
   return {
     tick,
+    reminders,
     stop() {
       stopped = true;
       if (timer) clearTimeout(timer);
+      if (remTimer) clearTimeout(remTimer);
     },
   };
 }

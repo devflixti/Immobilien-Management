@@ -23,6 +23,7 @@ import { miscRoutes } from './routes/misc.js';
 import { platformRoutes } from './routes/platform.js';
 import { onboardingRoutes } from './routes/onboarding.js';
 import { ssoRoutes } from './routes/sso.js';
+import { appointmentRoutes } from './routes/appointments.js';
 import { startMailWorker, type MailWorker } from './services/mail.js';
 
 /** Jede gültige Sitzung (auch Betreiber-Sitzungen ohne Verwaltung) */
@@ -170,6 +171,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   await app.register(platformRoutes, { prefix: '/api' });
   await app.register(onboardingRoutes, { prefix: '/api' });
   await app.register(ssoRoutes, { prefix: '/api' });
+  await app.register(appointmentRoutes, { prefix: '/api' });
 
 
   app.get('/api/health', async () => {

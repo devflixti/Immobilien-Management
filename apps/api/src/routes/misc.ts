@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { OPEN_STATUSES, uuid, type DashboardDTO, type NotificationDTO } from '@hauslotse/shared';
-import { requireAdmin, requireAuth, requireStaff } from '../server.js';
+import { requireAdmin, requireAuth, requireManager, requireStaff } from '../server.js';
+import { badRequest } from '../lib/errors.js';
+import { smsAvailable } from '../services/sms.js';
 import { findSynergies } from '../services/synergy.js';
 import { listTickets } from './tickets.js';
 
@@ -83,10 +85,24 @@ export async function miscRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Organisation & Audit
   app.patch('/organization', async (req) => {
     requireAdmin(req);
-    const body = z.object({ name: z.string().trim().min(1).max(120).optional(), emergencyPhone: z.string().trim().max(40).nullable().optional() }).parse(req.body);
-    await req.db((tx) => tx`update organizations set name = coalesce(${body.name ?? null}, name),
-      emergency_phone = ${body.emergencyPhone === undefined ? tx`emergency_phone` : body.emergencyPhone || null}`);
+    const body = z
+      .object({ name: z.string().trim().min(1).max(120).optional(), emergencyPhone: z.string().trim().max(40).nullable().optional(), smsEnabled: z.boolean().optional() })
+      .parse(req.body);
+    if (body.smsEnabled && !smsAvailable()) throw badRequest('sms_unavailable', 'Auf diesem Server ist kein SMS-Anbieter eingerichtet');
+    await req.db(async (tx) => {
+      await tx`update organizations set name = coalesce(${body.name ?? null}, name),
+        emergency_phone = ${body.emergencyPhone === undefined ? tx`emergency_phone` : body.emergencyPhone || null},
+        sms_enabled = coalesce(${body.smsEnabled ?? null}, sms_enabled)`;
+      if (body.smsEnabled !== undefined) await tx`select audit(${body.smsEnabled ? 'org.sms_enabled' : 'org.sms_disabled'}, 'organization', ${req.auth!.orgId}, '{}'::jsonb, ${req.ip})`;
+    });
     return { ok: true };
+  });
+
+  /** SMS-Verbrauch (Kostenkontrolle) */
+  app.get('/organization/sms-usage', async (req) => {
+    requireManager(req);
+    const [r] = await req.db((tx) => tx`select * from org_sms_usage()`);
+    return { available: smsAvailable(), thisMonth: r?.this_month ?? 0, lastMonth: r?.last_month ?? 0, pending: r?.pending ?? 0 };
   });
 
   app.get('/audit', async (req) => {

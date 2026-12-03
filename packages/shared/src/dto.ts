@@ -3,6 +3,9 @@
  * ein Mieter bekommt nie Felder, die er nicht sehen darf (z. B. Melder fremder Tickets).
  */
 import type {
+  ApptChannel,
+  ApptResponse,
+  ApptStatus,
   Category,
   CommentVisibility,
   CommonArea,
@@ -14,10 +17,20 @@ import type {
 
 export interface OrgMembershipDTO { id: string; name: string; role: Role; current: boolean }
 
+export interface UserPrefs {
+  emailNotifications: boolean;
+  /** Kanal für Terminanfragen, -änderungen und Erinnerungen */
+  apptChannel: ApptChannel;
+  /** Bestätigte SMS-Nummer (nur für die Person selbst sichtbar) */
+  smsPhone: string | null;
+}
+
 export interface Me {
   operatorOnly?: false;
-  user: { id: string; name: string; email: string; phone: string | null; emailNotifications: boolean };
-  organization: { id: string; name: string; emergencyPhone: string | null };
+  user: { id: string; name: string; email: string; phone: string | null } & UserPrefs;
+  organization: { id: string; name: string; emergencyPhone: string | null; smsEnabled: boolean };
+  /** Was dieser Server kann (z. B. SMS-Anbieter eingerichtet) */
+  features: { sms: boolean };
   role: Role;
   /** Betreiber:in der Plattform (Zugang zur Betreiber-Konsole) */
   isOperator: boolean;
@@ -213,7 +226,7 @@ export interface DashboardDTO {
 /** Sitzung einer Betreiber:in ohne eigene Verwaltung */
 export interface OperatorMe {
   operatorOnly: true;
-  user: { id: string; name: string; email: string; phone: string | null; emailNotifications: boolean };
+  user: { id: string; name: string; email: string; phone: string | null } & UserPrefs;
   isOperator: true;
   organizations: OrgMembershipDTO[];
   csrfToken: string;
@@ -282,4 +295,75 @@ export interface SsoConfigDTO {
   autoProvision: boolean;
   defaultRole: 'manager' | 'caretaker';
   redirectUri: string;
+}
+
+// ------------------------------------------------------------------ Termine
+export interface AppointmentParticipantDTO {
+  userId: string;
+  name: string;
+  unitLabel: string | null;
+  response: ApptResponse;
+  responseNote: string | null;
+  respondedAt: string | null;
+  responseVia: 'portal' | 'link' | null;
+  /** gewählter Kanal – „none“ heißt: die Verwaltung muss ggf. anrufen */
+  channel: ApptChannel;
+  phone: string | null;
+  notifiedAt: string | null;
+  remindedAt: string | null;
+}
+
+export interface AppointmentDTO {
+  id: string;
+  ticketId: string | null;
+  ticketNumber: number | null;
+  buildingId: string | null;
+  buildingName: string;
+  address: string;
+  title: string;
+  contractor: string | null;
+  note: string | null;
+  startsAt: string;
+  endsAt: string;
+  needsConfirmation: boolean;
+  status: ApptStatus;
+  sequence: number;
+  updatedAt: string;
+  /** Mieter:in: eigene Wohnung und eigene Antwort */
+  unitLabel?: string | null;
+  myResponse?: ApptResponse;
+  myResponseNote?: string | null;
+  /** Verwaltung: alle Teilnehmenden mit Antwort */
+  participants?: AppointmentParticipantDTO[];
+  counts?: { accepted: number; declined: number; pending: number };
+  createdByName?: string | null;
+}
+
+export interface ApptCandidateDTO {
+  userId: string;
+  name: string;
+  unitId: string | null;
+  unitLabel: string | null;
+  /** Warum vorgeschlagen: Melder:in, gleiche Wohnung, „betrifft mich auch“ */
+  reasons: Array<'reporter' | 'unit' | 'affected'>;
+  channel: ApptChannel;
+}
+
+/** Antwortseite aus Mail/SMS (ohne Anmeldung) */
+export interface ApptLinkDTO {
+  orgName: string;
+  name: string;
+  title: string;
+  contractor: string | null;
+  note: string | null;
+  startsAt: string;
+  endsAt: string;
+  needsConfirmation: boolean;
+  status: ApptStatus;
+  address: string;
+  unitLabel: string | null;
+  response: ApptResponse;
+  responseNote: string | null;
+  emergencyPhone: string | null;
+  past: boolean;
 }
