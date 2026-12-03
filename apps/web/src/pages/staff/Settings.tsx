@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SsoConfigDTO } from '@hauslotse/shared';
+import { api, fieldErrors } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { dateTime } from '../../lib/format';
 import { ErrorBox, Field, Loading, useToast } from '../../ui';
@@ -23,6 +24,15 @@ const ACTION_LABEL: Record<string, string> = {
   'ticket.published': 'Ticket veröffentlicht',
   'data.exported': 'Datenexport (DSGVO)',
   'org.setup': 'Einrichtung',
+  'org.onboarded': 'Verwaltung eingerichtet',
+  'staff_invite.created': 'Team-Einladung verschickt',
+  'staff_invite.redeemed': 'Team-Einladung angenommen',
+  'sso.provisioned': 'Konto per SSO angelegt',
+  'auth.password_reset': 'Passwort zurückgesetzt',
+  'auth.sso_login': 'Anmeldung per SSO',
+  'sso.configured': 'SSO konfiguriert',
+  'sso.removed': 'SSO entfernt',
+  'platform.org_updated': 'Status durch Betreiber geändert',
 };
 
 export function SettingsPage() {
@@ -61,6 +71,7 @@ export function SettingsPage() {
           </ul>
         </div>
       </div>
+      {isAdmin && <SsoCard />}
       {isAdmin && (
         <div className="card" style={{ marginTop: 18 }}>
           <div className="card__head"><h3>Protokoll</h3><span className="subtle">Letzte 300 sicherheitsrelevante Aktionen</span></div>
@@ -84,6 +95,97 @@ export function SettingsPage() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Firmenanmeldung (SSO)
+const PRESETS: Array<{ name: string; issuer: string; hint: string }> = [
+  { name: 'Microsoft Entra ID', issuer: 'https://login.microsoftonline.com/<TENANT-ID>/v2.0', hint: 'Azure-Portal → App-Registrierungen → Neue Registrierung; Plattform „Web“, Umleitungs-URI (siehe oben) eintragen.' },
+  { name: 'Google Workspace', issuer: 'https://accounts.google.com', hint: 'Google Cloud Console → APIs & Dienste → Anmeldedaten → OAuth-Client-ID (Webanwendung).' },
+  { name: 'Keycloak', issuer: 'https://<host>/realms/<realm>', hint: 'Realm → Clients → Client anlegen (OpenID Connect, Client authentication an).' },
+  { name: 'Zitadel / Authentik / Okta', issuer: 'https://<ihre-instanz>', hint: 'Neue OIDC-Web-Anwendung anlegen; Issuer-URL steht in der Anwendung.' },
+];
+
+function SsoCard() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['sso'], queryFn: () => api.get<SsoConfigDTO>('/api/sso') });
+  const [f, setF] = useState<(Omit<SsoConfigDTO, 'allowedDomains' | 'configured' | 'hasSecret' | 'redirectUri'> & { domains: string; clientSecret: string }) | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const [test, setTest] = useState<{ ok: boolean; error?: string; issuer?: string } | null>(null);
+  const c = q.data;
+  const form = f ?? (c ? { enabled: c.enabled, label: c.label, issuer: c.issuer, clientId: c.clientId, clientSecret: '', domains: c.allowedDomains.join(', '), autoProvision: c.autoProvision, defaultRole: c.defaultRole } : null);
+  const errs = fieldErrors(err);
+  const save = useMutation({
+    mutationFn: () => api.put('/api/sso', {
+      enabled: form!.enabled, label: form!.label, issuer: form!.issuer.trim(), clientId: form!.clientId.trim(),
+      clientSecret: form!.clientSecret || null,
+      allowedDomains: form!.domains.split(/[\s,;]+/).map((d) => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean),
+      autoProvision: form!.autoProvision, defaultRole: form!.defaultRole,
+    }),
+    onSuccess: () => { setF(null); setErr(null); qc.invalidateQueries({ queryKey: ['sso'] }); toast('Firmenanmeldung gespeichert'); },
+    onError: (e) => { setErr(e); toast((e as Error).message, 'error'); },
+  });
+  const remove = useMutation({
+    mutationFn: () => api.del('/api/sso'),
+    onSuccess: () => { setF(null); qc.invalidateQueries({ queryKey: ['sso'] }); toast('Firmenanmeldung entfernt'); },
+  });
+  if (!form || !c) return null;
+  const set = (patch: Partial<typeof form>) => setF({ ...form, ...patch });
+
+  return (
+    <div className="card stack" style={{ marginTop: 18 }}>
+      <div className="card__head">
+        <h3>Firmenanmeldung (SSO)</h3>
+        {c.configured && <span className={`badge ${c.enabled ? 'badge--done' : ''}`}>{c.enabled ? 'aktiv' : 'aus'}</span>}
+      </div>
+      <p className="subtle">Ihr Team meldet sich mit dem bestehenden Firmenkonto an – Microsoft 365, Google Workspace oder jeder OpenID-Connect-Anbieter. Passwörter bleiben bei Ihrem Anbieter, MFA-Regeln gelten automatisch. Mieter:innen nutzen weiterhin E-Mail &amp; Passwort.</p>
+      <details>
+        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>So richten Sie es ein</summary>
+        <ol className="subtle" style={{ margin: '8px 0 0 18px', display: 'grid', gap: 6 }}>
+          <li>Beim Anbieter eine Web-Anwendung anlegen und als Umleitungs-URI eintragen:<br /><code style={{ userSelect: 'all' }}>{c.redirectUri}</code></li>
+          {PRESETS.map((p) => <li key={p.name}><b>{p.name}</b>: {p.hint}<br />Issuer: <code>{p.issuer}</code></li>)}
+          <li>Client-ID und Client-Secret hier eintragen, E-Mail-Domain(s) Ihres Teams angeben, „Verbindung testen“.</li>
+        </ol>
+      </details>
+      {!!err && !Object.keys(errs).length && <ErrorBox error={err} />}
+      <div className="grid grid--2">
+        <Field label="Issuer-URL" error={errs.issuer}>{(id) => <input id={id} className="input mono" placeholder="https://login.microsoftonline.com/…/v2.0" value={form.issuer} onChange={(e) => set({ issuer: e.target.value })} />}</Field>
+        <Field label="Beschriftung des Knopfs" error={errs.label}>{(id) => <input id={id} className="input" value={form.label} onChange={(e) => set({ label: e.target.value })} />}</Field>
+        <Field label="Client-ID" error={errs.clientId}>{(id) => <input id={id} className="input mono" value={form.clientId} onChange={(e) => set({ clientId: e.target.value })} />}</Field>
+        <Field label="Client-Secret" hint={c.hasSecret ? 'Gespeichert (verschlüsselt). Leer lassen = unverändert.' : 'Wird verschlüsselt gespeichert und nie wieder angezeigt.'} error={errs.clientSecret}>
+          {(id) => <input id={id} className="input mono" type="password" autoComplete="off" placeholder={c.hasSecret ? '••••••••' : ''} value={form.clientSecret} onChange={(e) => set({ clientSecret: e.target.value })} />}
+        </Field>
+      </div>
+      <Field label="Erlaubte E-Mail-Domains" hint="Komma-getrennt, z. B. verwaltung-nord.de, vn-gruppe.de" error={errs.allowedDomains}>{(id) => <input id={id} className="input" value={form.domains} onChange={(e) => set({ domains: e.target.value })} />}</Field>
+      <label className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={form.autoProvision} onChange={(e) => set({ autoProvision: e.target.checked })} />
+        <span>Neue Kolleg:innen automatisch anlegen
+          <span className="subtle" style={{ display: 'block' }}>Wer sich mit einer erlaubten Domain anmeldet, bekommt sofort Zugang als{' '}
+            <select className="select select--sm" style={{ width: 'auto', display: 'inline-block' }} value={form.defaultRole} onChange={(e) => set({ defaultRole: e.target.value as 'manager' | 'caretaker' })}>
+              <option value="caretaker">Hausmeister:in</option><option value="manager">Verwalter:in</option>
+            </select>. Aus: nur eingeladene Personen.</span>
+        </span>
+      </label>
+      <label className="row" style={{ gap: 10 }}>
+        <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+        <span><b>Firmenanmeldung aktiv</b></span>
+      </label>
+      {test && (
+        <div className={`banner ${test.ok ? 'banner--ok' : 'banner--warn'}`}><span className="banner__icon">{test.ok ? '✓' : '⚠️'}</span>
+          <div>{test.ok ? <>Anbieter erreichbar: <code>{test.issuer}</code></> : <>Verbindung fehlgeschlagen: {test.error}</>}</div>
+        </div>
+      )}
+      <div className="row row--wrap" style={{ gap: 8 }}>
+        <button className="btn btn--primary" disabled={save.isPending} onClick={() => save.mutate()}>Speichern</button>
+        <button className="btn" disabled={!form.issuer || !form.clientId} onClick={async () => {
+          setTest(null);
+          try { setTest(await api.post('/api/sso/test', { issuer: form.issuer.trim(), clientId: form.clientId.trim() })); }
+          catch (e) { setTest({ ok: false, error: (e as Error).message }); }
+        }}>Verbindung testen</button>
+        {c.configured && <button className="btn btn--ghost" onClick={() => window.confirm('Firmenanmeldung entfernen? Verknüpfte Konten können sich danach nur noch mit Passwort anmelden.') && remove.mutate()}>Entfernen</button>}
+      </div>
     </div>
   );
 }

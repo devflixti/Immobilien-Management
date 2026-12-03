@@ -22,21 +22,48 @@ import { BuildingDetail } from './pages/staff/BuildingDetail';
 import { PeoplePage } from './pages/staff/People';
 import { ImportPage } from './pages/staff/Import';
 import { SettingsPage } from './pages/staff/Settings';
+import { ForgotPage, OnboardingPage, ResetPage, TeamInvitePage } from './pages/common/Account';
+import { PlatformConsole } from './pages/platform/Console';
 
 // three.js nur laden, wenn der Zwilling geöffnet wird
 const HousePage = lazy(() => import('./pages/common/House'));
 
+/** Einmal-Links aus E-Mails – funktionieren angemeldet wie abgemeldet */
+const LINK_PAGES = /^\/(reset|team|onboarding)\/[^/]+$/;
+
 export function App() {
-  const { me, loading, staff } = useAuth();
+  const { me, session, loading, staff, operatorOnly } = useAuth();
+  const loc = useLocation();
   if (loading) return <Loading />;
-  if (!me) {
+  if (LINK_PAGES.test(loc.pathname)) {
+    return (
+      <Routes>
+        <Route path="/reset/:token" element={<ResetPage />} />
+        <Route path="/team/:token" element={<TeamInvitePage />} />
+        <Route path="/onboarding/:token" element={<OnboardingPage />} />
+      </Routes>
+    );
+  }
+  if (!session) {
     return (
       <Routes>
         <Route path="/setup" element={<SetupPage />} />
+        <Route path="/forgot" element={<ForgotPage />} />
         <Route path="/join" element={<JoinPage />} />
         <Route path="/join/:code" element={<JoinPage />} />
         <Route path="*" element={<LoginPage />} />
       </Routes>
+    );
+  }
+  if (operatorOnly || !me) {
+    return (
+      <OperatorShell>
+        <Routes>
+          <Route path="/platform" element={<PlatformConsole />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="*" element={<Navigate to="/platform" replace />} />
+        </Routes>
+      </OperatorShell>
     );
   }
   const house = (
@@ -60,6 +87,7 @@ export function App() {
           <Route path="/import" element={<ImportPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          {session.isOperator && <Route path="/platform" element={<PlatformConsole />} />}
           <Route path="/join" element={<JoinPage />} />
           <Route path="/join/:code" element={<JoinPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -146,7 +174,7 @@ function Bell() {
 
 // ------------------------------------------------------------------ Verwaltung
 function StaffShell({ children }: { children: ReactNode }) {
-  const { me, canManage } = useAuth();
+  const { me, canManage, isOperator } = useAuth();
   const { data: dash } = useQuery({ queryKey: ['dashboard-badge'], queryFn: () => api.get<{ counts: { new: number } }>('/api/dashboard'), refetchInterval: 60_000 });
   const items: Array<{ to: string; icon: string; label: string; badge?: number; show?: boolean }> = [
     { to: '/', icon: '◎', label: 'Cockpit' },
@@ -156,6 +184,7 @@ function StaffShell({ children }: { children: ReactNode }) {
     { to: '/people', icon: '👥', label: 'Personen' },
     { to: '/import', icon: '⇪', label: 'Import', show: canManage },
     { to: '/settings', icon: '⚙︎', label: 'Einstellungen' },
+    { to: '/platform', icon: '🛡️', label: 'Betreiber-Konsole', show: isOperator },
   ];
   return (
     <div className="shell shell--staff">
@@ -164,6 +193,7 @@ function StaffShell({ children }: { children: ReactNode }) {
           <img src="/icon.svg" alt="" />
           <div>Hauslotse<small>{me!.organization.name}</small></div>
         </Link>
+        <OrgSwitcher />
         {items.filter((i) => i.show !== false).map((i) => (
           <NavLink key={i.to} to={i.to} end={i.to === '/'} className="navlink">
             <span className="navlink__icon" aria-hidden>{i.icon}</span>{i.label}
@@ -198,6 +228,78 @@ function StaffShell({ children }: { children: ReactNode }) {
         </nav>
       </div>
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ Betreiber:in ohne Verwaltungskontext
+function OperatorShell({ children }: { children: ReactNode }) {
+  const { session, logout } = useAuth();
+  return (
+    <div className="shell shell--staff">
+      <nav className="sidenav" aria-label="Hauptnavigation">
+        <Link to="/platform" className="brand">
+          <img src="/icon.svg" alt="" />
+          <div>Hauslotse<small>Betrieb</small></div>
+        </Link>
+        <OrgSwitcher />
+        <NavLink to="/platform" className="navlink"><span className="navlink__icon" aria-hidden>🛡️</span>Betreiber-Konsole</NavLink>
+        <NavLink to="/profile" className="navlink"><span className="navlink__icon" aria-hidden>☺</span>Profil</NavLink>
+        <div className="sidenav__foot">
+          <div className="row row--between">
+            <div className="row" style={{ gap: 8 }}>
+              <Avatar name={session!.user.name} />
+              <div style={{ lineHeight: 1.2 }}>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>{session!.user.name}</div>
+                <div className="subtle" style={{ fontSize: 12 }}>Betreiber:in</div>
+              </div>
+            </div>
+            <button className="btn btn--sm btn--ghost" onClick={() => void logout()}>Abmelden</button>
+          </div>
+        </div>
+      </nav>
+      <div style={{ minWidth: 0 }}>
+        <header className="topbar-mobile">
+          <Link to="/platform" className="brand grow"><img src="/icon.svg" alt="" />Betrieb</Link>
+          <OrgSwitcher compact />
+        </header>
+        <main>{children}</main>
+      </div>
+    </div>
+  );
+}
+
+/** Wechsel zwischen Verwaltungen (und für Betreiber:innen: in die Konsole). Lädt alle Daten neu. */
+export function OrgSwitcher({ compact }: { compact?: boolean }) {
+  const { session, me, switchOrg } = useAuth();
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  if (!session) return null;
+  const orgs = session.organizations;
+  if (orgs.length + (session.isOperator ? 1 : 0) < 2) return null;
+  const current = me?.organization.id ?? '';
+  return (
+    <label className={compact ? '' : 'orgswitch'} style={compact ? undefined : { display: 'block', margin: '0 10px 12px' }}>
+      <span className="sr-only">Verwaltung wechseln</span>
+      <select
+        className="input"
+        style={{ height: 36, fontSize: 13.5 }}
+        value={current}
+        disabled={busy}
+        onChange={async (e) => {
+          const v = e.target.value;
+          setBusy(true);
+          try {
+            await switchOrg(v === '' ? null : v);
+            nav(v === '' ? '/platform' : '/', { replace: true });
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {session.isOperator && <option value="">🛡️ Betreiber-Konsole</option>}
+        {orgs.map((o) => <option key={o.id} value={o.id}>{o.name} · {ROLE_LABEL[o.role]}</option>)}
+      </select>
+    </label>
   );
 }
 

@@ -573,6 +573,9 @@ language plpgsql volatile security definer set search_path = public as $$
 begin
   perform platform._require();
   update org_invites set revoked_at = now() where id = p_id and used_at is null and revoked_at is null;
+  if found then
+    insert into audit_log (org_id, actor_id, action, entity, entity_id) values (null, app_user_id(), 'platform.org_invite_revoked', 'org_invite', p_id::text);
+  end if;
 end $$;
 
 create or replace function platform.operators()

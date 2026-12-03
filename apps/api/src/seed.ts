@@ -86,6 +86,8 @@ export async function seed({ reset = false, log = console.log } = {}) {
         return u!.id as string;
       };
       const admin = await user('admin@demo.hauslotse.de', 'Anna Admin', 'admin');
+      // Demo-Admin ist zugleich Betreiber:in der Plattform (sieht die Betreiber-Konsole)
+      await tx`insert into platform_operators (user_id) values (${admin}) on conflict do nothing`;
       const manager = await user('verwaltung@demo.hauslotse.de', 'Vera Verwalterin', 'manager', '040 555 0101');
       const caretaker = await user('hausmeister@demo.hauslotse.de', 'Hannes Hausmeister', 'caretaker', '0170 555 0102');
 
@@ -221,10 +223,22 @@ export async function seed({ reset = false, log = console.log } = {}) {
       }
       await tx`insert into notifications (org_id, user_id, kind, title, body, link)
         values (${orgId}, ${mia}, 'comment', 'Antwort der Hausverwaltung', 'Wasserhahn im Bad tropft', ${'/tickets/' + ticketIds[0]})`;
+
+      // ---------------------------------------------------------- Zweite Verwaltung (Testphase) – zeigt die Trennung
+      const [o2] = await tx`insert into organizations (name, status, trial_ends_at, contact_email)
+        values ('Elbblick Immobilien GmbH (Demo)', 'trial', current_date + 21, 'chef@elbblick.demo.hauslotse.de') returning id`;
+      const [u2] = await tx`insert into users (email, name, password_hash) values ('chef@elbblick.demo.hauslotse.de', 'Eike Elbblick', ${pw}) returning id`;
+      await tx`insert into memberships (org_id, user_id, role) values (${o2!.id}, ${u2!.id}, 'admin')`;
+      await tx`insert into buildings (org_id, name, street, house_number, postal_code, city, lat, lon, floors_above_ground)
+        values (${o2!.id}, 'Elbchaussee 12', 'Elbchaussee', '12', '22765', 'Hamburg', 53.5468, 9.9300, 4)`;
+
+      // Demo-Benachrichtigungen sollen keine echten E-Mails auslösen
+      await tx`delete from email_outbox`;
     });
 
     log('\n✓ Demo-Daten angelegt. Anmeldung (Passwort überall: ' + DEMO_PASSWORD + '):');
-    log('  Admin         admin@demo.hauslotse.de');
+    log('  Admin         admin@demo.hauslotse.de      (zugleich Betreiber:in → /platform)');
+    log('  2. Verwaltung chef@elbblick.demo.hauslotse.de (Testphase, sieht nichts von Nordlicht)');
     log('  Verwaltung    verwaltung@demo.hauslotse.de');
     log('  Hausmeister   hausmeister@demo.hauslotse.de');
     log('  Mieterin      mieterin@demo.hauslotse.de   (Haus Hauptstraße, WE 04)');

@@ -290,6 +290,7 @@ function InviteDialog({ unit, building, onClose }: { unit: UnitDTO; building: Bu
   const [nameHint, setNameHint] = useState('');
   const [emailHint, setEmailHint] = useState('');
   const [validDays, setValidDays] = useState('30');
+  const [sendEmail, setSendEmail] = useState(true);
   const [inv, setInv] = useState<InviteDTO | null>(null);
   const [qr, setQr] = useState<string>('');
   const link = inv?.code ? `${window.location.origin}/join/${inv.code}` : '';
@@ -297,7 +298,7 @@ function InviteDialog({ unit, building, onClose }: { unit: UnitDTO; building: Bu
     if (link) QRCode.toDataURL(link, { margin: 1, width: 320, errorCorrectionLevel: 'M' }).then(setQr).catch(() => setQr(''));
   }, [link]);
   const m = useMutation({
-    mutationFn: () => api.post<InviteDTO>('/api/invites', { unitId: unit.id, nameHint: nameHint.trim() || null, emailHint: emailHint.trim() || null, validDays: Number(validDays) }),
+    mutationFn: () => api.post<InviteDTO>('/api/invites', { unitId: unit.id, nameHint: nameHint.trim() || null, emailHint: emailHint.trim() || null, validDays: Number(validDays), sendEmail: sendEmail && !!emailHint.trim() }),
     onSuccess: setInv,
     onError: (e) => toast((e as Error).message, 'error'),
   });
@@ -314,7 +315,13 @@ function InviteDialog({ unit, building, onClose }: { unit: UnitDTO; building: Bu
         <div className="stack">
           <p className="muted">Sie erhalten einen einmaligen Code mit QR-Code – als Brief zum Drucken oder per E-Mail. Wer ihn einlöst, wird mit <b>{unit.label}</b> verknüpft und sieht nur diese Wohnung und öffentliche Infos des Hauses.</p>
           <Field label="Name (optional)" hint="Nur für die Anrede im Brief">{(id) => <input id={id} className="input" value={nameHint} onChange={(e) => setNameHint(e.target.value)} placeholder="Familie Müller" />}</Field>
-          <Field label="E-Mail (optional)" hint="Zum direkten Versenden aus Ihrem Mailprogramm">{(id) => <input id={id} className="input" type="email" value={emailHint} onChange={(e) => setEmailHint(e.target.value)} />}</Field>
+          <Field label="E-Mail (optional)" hint="Dann kann Hauslotse die Einladung direkt verschicken">{(id) => <input id={id} className="input" type="email" value={emailHint} onChange={(e) => setEmailHint(e.target.value)} />}</Field>
+          {emailHint.trim() && (
+            <label className="row" style={{ gap: 10 }}>
+              <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} />
+              <span>Einladung sofort per E-Mail an <b>{emailHint.trim()}</b> senden</span>
+            </label>
+          )}
           <Field label="Gültig für">{(id) => (
             <select id={id} className="select" value={validDays} onChange={(e) => setValidDays(e.target.value)}>
               <option value="14">14 Tage</option><option value="30">30 Tage</option><option value="60">60 Tage</option><option value="120">120 Tage</option>
@@ -336,7 +343,7 @@ function InviteDialog({ unit, building, onClose }: { unit: UnitDTO; building: Bu
     }>
       <div className="banner banner--warn" style={{ marginBottom: 14 }}>
         <span className="banner__icon">🔒</span>
-        <div>Der Code wird aus Sicherheitsgründen nur jetzt angezeigt. Drucken oder versenden Sie ihn, bevor Sie den Dialog schließen.</div>
+        <div>{sendEmail && emailHint.trim() ? <>Die E-Mail an <b>{emailHint.trim()}</b> ist unterwegs. </> : null}Der Code wird aus Sicherheitsgründen nur jetzt angezeigt. Drucken oder versenden Sie ihn, bevor Sie den Dialog schließen.</div>
       </div>
       <div className="letter">
         <div className="row row--between row--top">
