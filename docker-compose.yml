@@ -47,6 +47,10 @@ services:
       APP_SECRET: ${APP_SECRET:?APP_SECRET fehlt (openssl rand -base64 48)}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-Hauslotse <no-reply@localhost>}
+      SMS_URL: ${SMS_URL:-}
+      SMS_FROM: ${SMS_FROM:-Hauslotse}
+      SMS_ALLOWED_PREFIXES: ${SMS_ALLOWED_PREFIXES:-+49,+43,+41}
+      APPT_REMINDER_HOURS: ${APPT_REMINDER_HOURS:-24}
     volumes:
       - storage:/data/storage
     expose:

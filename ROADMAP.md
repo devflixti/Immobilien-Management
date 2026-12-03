@@ -11,7 +11,8 @@
 - Sie als Betreiber:in laden neue Verwaltungen per Link ein (Testphase, Sperren, Löschen) und sehen in der **Betreiber-Konsole** nur Kennzahlen.
 - Verwaltungen laden ihr Team per E-Mail ein oder nutzen ihr **Firmenkonto per SSO** (Microsoft, Google, Keycloak … – jeder OIDC-Anbieter).
 - Passwort-vergessen, E-Mail-Benachrichtigungen (Postausgang mit Wiederholung), CI/CD mit Container-Images und eine Schritt-für-Schritt-Anleitung für den eigenen Server sind fertig.
-- **65 automatische Tests** gegen eine echte Datenbank, inklusive vollständigem SSO-Ablauf.
+- **Termine (Integrationen Stufe 1):** Kalender im Portal mit Export als .ics (iPhone, Outlook, Google), Terminanfrage per E-Mail oder SMS mit „Passt / Passt nicht“-Antwort, die direkt im System landet, Erinnerung vor dem Termin. Mieter:innen wählen selbst: E-Mail, SMS oder gar nicht.
+- **88 automatische Tests** gegen eine echte Datenbank, inklusive vollständigem SSO-Ablauf und Termin-Trennung.
 
 Darauf baut v0.1 auf: Mieter melden Schäden mit Foto, die Verwaltung bearbeitet und veröffentlicht sie. Dazu kommen Pinnwand mit Sammelterminen, Synergie-Radar, digitaler Zwilling, Adress-Import und DSGVO-Export.
 
@@ -101,11 +102,12 @@ Hauslotse dorthin bringen, wo Verwaltungen ohnehin arbeiten. Entwürfe, Begründ
 
 | Stufe | Bausteine | Größenordnung |
 |---|---|---|
-| **1 · Termine überall** | Kalender-Abo (ICS) pro Person, geheim und widerrufbar · Termin-Einladungen (.ics) an Mieter:innen mit „passt / bitte verschieben“ · Handwerker-Auftrag per Link mit Terminbestätigung und „erledigt“-Foto | 2–3 Wochen |
+| **1 · Termine** ✅ | Wochenkalender für die Verwaltung (pro Haus filterbar, Termin am Ticket planen) · „Meine Termine“ im Mieterportal, Export mit einem Klick als .ics · Terminanfrage per E-Mail/SMS, Antwort per Link oder im Portal → landet automatisch am Termin und im Ticketverlauf · Änderungen und Absagen aktualisieren den Kalendereintrag · Erinnerung 24 h vorher · Kanalwahl E-Mail / SMS / keine · SMS pro Verwaltung zuschaltbar, mit Verbrauchsanzeige | fertig |
+| 1b · später, bei Bedarf | Kalender-Abo (ICS-Feed) für Mitarbeiter:innen · Handwerker-Auftrag per Link (vorerst telefonisch, Termin pflegt die Verwaltung) · Terminvorschläge (Mieter:in wählt aus 2–3 Slots) | je ca. 1 Woche |
 | **2 · Postfach wird Eingang** | schaden@verwaltung.de → Ticket (Absender-Erkennung, unbekannte Absender in „Zu prüfen“) · Antworten per Mail landen als Kommentar · Notfälle als Karte im Teams-Kanal | 3–4 Wochen |
 | **3 · Hauslotse in Outlook** | Outlook-Add-in (Seitenleiste: Absender erkennen, Ticket anlegen, Mail/Anhang anhängen) · Terminfindung mit Mieter:innen · Zwei-Wege-Abgleich mit Microsoft 365 / Google (nur delegierte Rechte) | 4–6 Wochen |
 
-Die Zeitangaben sind grobe Schätzungen.
+Die Zeitangaben sind grobe Schätzungen. SMS kosten ca. 7,5–8 ct pro Nachricht (Details: [docs/BETRIEB.md](docs/BETRIEB.md), Abschnitt SMS).
 
 ## Phase 3 – „Aha“-Features 💡 (Unterschied zur Konkurrenz)
 

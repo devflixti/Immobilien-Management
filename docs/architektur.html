@@ -210,25 +210,25 @@ ol.chain{flex-direction:column}ol.chain li{max-width:none;margin:0 0 20px}ol.cha
         </div>
       </div>
       <div class="mock" aria-label="Entwurf: abonnierter Hauslotse-Kalender">
-        <div class="bar"><i></i><i></i><i></i><span style="margin-left:6px">Kalender · abonniert „Hauslotse – Handwerker“</span></div>
+        <div class="bar"><i></i><i></i><i></i><span style="margin-left:6px">Hauslotse · Kalender der Verwaltung</span></div>
         <div class="cal" id="cal"></div>
       </div>
     </div>
-    <p class="meta">Entwürfe mit Beispieldaten aus der Demo-Verwaltung, noch nicht gebaut.</p>
+    <p class="meta">Beispieldaten aus der Demo-Verwaltung. Die Outlook-Seitenleiste ist ein Entwurf; der Wochenkalender ist im Portal gebaut (Menü „Kalender“).</p>
 
     <h3 style="margin-top:40px">Ideen, nach Wirkung sortiert</h3>
     <div class="ideas" id="ideas"></div>
 
     <h3 style="margin-top:40px">Empfohlene Reihenfolge</h3>
     <div class="stages">
-      <div class="stage"><h3>1 · Termine überall</h3><p style="color:var(--ink2)">Größenordnung 2–3 Wochen. Braucht keine Freigabe von Microsoft oder Google.</p><ul><li>Kalender-Abo (ICS) für Team, Hausmeister:innen und Handwerker</li><li>Termin-Einladungen per Mail an Mieter:innen</li><li>Handwerker-Auftrag per Link mit „Termin passt / erledigt“</li></ul></div>
+      <div class="stage"><h3>1 · Termine ✅ gebaut</h3><p style="color:var(--ink2)">Fertig, Dezember 2026. Braucht keine Freigabe von Microsoft oder Google.</p><ul><li>Wochenkalender der Verwaltung, Termin direkt am Ticket planen</li><li>„Meine Termine“ im Portal, mit einem Klick als .ics ins iPhone oder Outlook</li><li>Terminanfrage per E-Mail oder SMS, Antwort landet automatisch im System</li><li>Erinnerung vorher; Mieter:innen wählen E-Mail, SMS oder keine</li></ul><p style="color:var(--ink3);font-size:13px">Später, bei Bedarf: Kalender-Abo fürs Team, Handwerker-Link.</p></div>
       <div class="stage"><h3>2 · Das Postfach wird zum Eingang</h3><p style="color:var(--ink2)">Größenordnung 3–4 Wochen. Baut auf der Absender-Erkennung auf.</p><ul><li>schaden@ihre-verwaltung.de → Ticket</li><li>Antworten per Mail landen als Kommentar am Ticket</li><li>Notfälle als Karte im Teams-Kanal</li></ul></div>
       <div class="stage"><h3>3 · Hauslotse in Outlook</h3><p style="color:var(--ink2)">Größenordnung 4–6 Wochen. Nutzt SSO und die Erkennung aus Stufe 2.</p><ul><li>Outlook-Add-in (Desktop, Web, Mac, Handy)</li><li>Terminfindung mit Mieter:innen</li><li>Zwei-Wege-Abgleich mit Microsoft 365 / Google, inklusive frei/belegt</li></ul></div>
     </div>
 
     <h3 style="margin-top:40px">Damit sich dabei nichts vermischt</h3>
     <div class="sec">
-      <div><b>Kalender-Links sind Schlüssel.</b> Jede Person bekommt einen eigenen, geheimen Abo-Link, der jederzeit widerrufen werden kann. Er enthält nur, was diese Person ohnehin sehen darf: Mieter:innen nur den eigenen Termin, ohne Namen von Nachbarn.</div>
+      <div><b>Antwortlinks sind Schlüssel.</b> Jeder Link in einer Terminanfrage gilt nur für einen Termin und eine Person, liegt nur als Hash in der Datenbank und läuft mit dem Termin ab. Bloßes Öffnen ändert nichts. Mieter:innen sehen nie, wer sonst eingeladen ist; die Verwaltung sieht nie die Handynummer.</div>
       <div><b>Absender lassen sich fälschen.</b> Eingehende Mails von unbekannten oder nicht bestätigten Absendern landen in „Zu prüfen“ und werden nie automatisch für das Haus sichtbar. Das SPF/DKIM-Ergebnis wird mitgespeichert.</div>
       <div><b>Das Add-in hat keine Sonderrechte.</b> Es ruft dieselbe API mit derselben Sitzung auf; Rollen-Gate und RLS gelten unverändert. Die Anmeldung läuft über das Firmenkonto (SSO).</div>
       <div><b>Microsoft-/Google-Zugriff nur im Namen der Person.</b> Hauslotse bekommt nur delegierte Kalenderrechte, keine organisationsweiten App-Berechtigungen, und die Person kann den Zugriff jederzeit trennen.</div>
@@ -256,36 +256,36 @@ const B=[
  {id:'tenant',x:40,y:44,w:200,h:48,t:'Mieter:in',s:'Handy · installierbare App'},
  {id:'team',x:270,y:44,w:200,h:48,t:'Team der Verwaltung',s:'Browser · Passwort oder SSO'},
  {id:'op',x:500,y:44,w:200,h:48,t:'Betreiber:in',s:'Betreiber-Konsole'},
- {id:'trade',x:730,y:44,w:200,h:48,t:'Handwerker',s:'Auftrag per Link',plan:1},
+ {id:'trade',x:730,y:44,w:200,h:48,t:'Handwerker',s:'vorerst telefonisch · Link später',plan:1},
  {id:'web',x:40,y:120,w:660,h:56,t:'Web-App (React)',s:'Melden · Cockpit · Pinnwand · Konsole · 3D-Zwilling'},
- {id:'olk',x:730,y:120,w:200,h:56,t:'Outlook & Kalender',s:'Add-in · Kalender-Abo',plan:1},
+ {id:'olk',x:730,y:120,w:200,h:56,t:'Kalender & Handy',s:'.ics-Export · E-Mail · SMS'},
  {id:'caddy',x:40,y:232,w:890,h:44,t:'Caddy',s:'HTTPS mit automatischem Zertifikat · Kompression · Sicherheits-Header',row:1},
  {id:'gate',x:40,y:326,w:160,h:154,t:'Türsteher',s:'Sitzung · CSRF · Limits',g:1},
- {id:'routes',x:250,y:326,w:310,h:154,t:'Routen',s:'auth · tickets · häuser · pinnwand · team · plattform · onboarding · sso',wrap:1},
+ {id:'routes',x:250,y:326,w:310,h:154,t:'Routen',s:'auth · tickets · termine · häuser · pinnwand · team · plattform · onboarding · sso',wrap:1},
  {id:'sso',x:610,y:326,w:320,h:34,t:'SSO-Anmeldung',s:'OpenID Connect',row:1},
- {id:'integ',x:610,y:366,w:320,h:34,t:'Integrationen',s:'Mail-Eingang · ICS · Sync',row:1,plan:1},
+ {id:'integ',x:610,y:366,w:320,h:34,t:'Integrationen',s:'Mail-Eingang · Outlook · Sync',row:1,plan:1},
  {id:'svc',x:610,y:406,w:320,h:34,t:'Dienste',s:'Fotos · OSM · Synergie-Radar',row:1},
- {id:'worker',x:610,y:446,w:320,h:34,t:'Mail-Worker',s:'alle 3 s, mit Wiederholung',row:1},
+ {id:'worker',x:610,y:446,w:320,h:34,t:'Mail- & SMS-Worker',s:'Versand · Terminerinnerungen',row:1},
  {id:'pg',x:40,y:540,w:750,h:110,t:'PostgreSQL 16 · Mandantentrennung per Row-Level-Security',c:1},
  {id:'fn',x:52,y:572,w:110,h:64,t:'Funktionen',s:'auth.* platform.*'},
  {id:'tables',x:178,y:572,w:110,h:64,t:'Tabellen',s:'jede Zeile mit org_id'},
  {id:'rls',x:335,y:572,w:140,h:64,t:'Rollen-Gate',s:'SET ROLE + Policies',g:1},
  {id:'views',x:525,y:572,w:110,h:64,t:'Mieter-Sichten',s:'ohne Melder'},
- {id:'outbox',x:660,y:572,w:120,h:64,t:'Postausgang',s:'E-Mail-Warteschlange'},
+ {id:'outbox',x:660,y:572,w:120,h:64,t:'Postausgang',s:'E-Mail & SMS'},
  {id:'files',x:810,y:548,w:120,h:44,t:'Fotos',s:'WebP, ohne EXIF'},
  {id:'backup',x:810,y:604,w:120,h:44,t:'Backup',s:'täglich'},
  {id:'idp',x:990,y:326,w:216,h:34,t:'Firmen-Login',s:'Entra · Google · Keycloak',row:1},
  {id:'m365',x:990,y:366,w:216,h:34,t:'Microsoft 365 / Google',s:'Graph',row:1,plan:1},
  {id:'osm',x:990,y:406,w:216,h:34,t:'OpenStreetMap',s:'Adressen · Umgebung',row:1},
- {id:'smtp',x:990,y:446,w:216,h:34,t:'E-Mail-Anbieter',s:'SMTP · EU',row:1},
+ {id:'smtp',x:990,y:446,w:216,h:34,t:'E-Mail & SMS',s:'SMTP · seven.io / Twilio',row:1},
  {id:'gh',x:40,y:730,w:190,h:52,t:'GitHub',s:'Code · Branches'},
- {id:'ci',x:290,y:730,w:250,h:52,t:'GitHub Actions',s:'Typecheck · 65 Tests · Build'},
+ {id:'ci',x:290,y:730,w:250,h:52,t:'GitHub Actions',s:'Typecheck · 88 Tests · Build'},
  {id:'ghcr',x:600,y:730,w:200,h:52,t:'Container-Image',s:'ghcr.io · :staging/:latest'}];
 const E=[
  {a:'tenant',b:'web',d:'M140 92V120'},{a:'team',b:'web',d:'M370 92V120'},{a:'op',b:'web',d:'M600 92V120'},
  {a:'trade',b:'olk',d:'M830 92V120',p:1},
  {a:'web',b:'caddy',d:'M370 176V232',l:'HTTPS · Cookie + CSRF-Token',lx:380,ly:209},
- {a:'olk',b:'caddy',d:'M830 176V232',l:'API · ICS-Abo',lx:840,ly:209,p:1},
+ {a:'olk',b:'caddy',d:'M830 176V232',l:'Antwortlink · .ics',lx:840,ly:209},
  {a:'caddy',b:'gate',d:'M120 276V326',l:'/api/*',lx:128,ly:305},
  {a:'gate',b:'routes',d:'M200 403H250',l:'Kontext',lx:225,ly:396,m:1},
  {a:'routes',b:'sso',d:'M560 343H610'},{a:'routes',b:'integ',d:'M560 383H610',p:1},{a:'routes',b:'svc',d:'M560 423H610'},
@@ -308,20 +308,20 @@ const D={
  tenant:['Mieter:in','Meldet Schäden mit Foto, sieht den Status, „Im Haus bekannt“ und die Pinnwand des eigenen Hauses. Kommt per Einladungscode (Brief mit QR-Code) dazu.','Sieht nur die eigene Wohnung. Fremde Meldungen erscheinen nur, wenn die Verwaltung sie veröffentlicht hat, und dann ohne Melder.','apps/web/src/pages/tenant'],
  team:['Team der Verwaltung','Admin, Verwalter:in oder Hausmeister:in. Bearbeitet Tickets, legt Häuser an, lädt Mieter:innen und Kolleg:innen ein, plant Sammeltermine.','Arbeitet immer im Kontext genau einer Verwaltung. Wer in mehreren Verwaltungen arbeitet, wechselt bewusst, und alle Daten werden neu geladen.','apps/web/src/pages/staff'],
  op:['Betreiber:in','Sie: lädt neue Hausverwaltungen ein, verlängert die Testphase, sperrt und löscht. Sieht nur Kennzahlen.','Kein Lesezugriff auf Tickets, Mieter:innen oder Fotos. Betreiber-Rechte gibt es nur per Server-Befehl.','apps/web/src/pages/platform · apps/api/src/cli.ts'],
- trade:['Handwerker (geplant)','Bekommt einen Auftrag per Link: Fotos, Zugangshinweise, Termin. Bestätigt den Termin und meldet „erledigt“ mit Foto zurück, ohne Konto.','Der Link gilt nur für diesen Auftrag, läuft ab und kann widerrufen werden. Mieter-Telefonnummern nur mit Zustimmung.','—'],
+ trade:['Handwerker (später)','Heute: Die Verwaltung stimmt den Termin telefonisch ab und trägt ihn im Kalender ein; Mieter:innen werden automatisch gefragt und erinnert. Später optional: Auftrag per Link mit Fotos, Zugang und „erledigt“-Meldung, ohne Konto.','Der Link gilt nur für diesen Auftrag, läuft ab und kann widerrufen werden. Mieter-Telefonnummern nur mit Zustimmung.','—'],
  web:['Web-App','Eine React-App für alle drei Gruppen, als App installierbar (PWA). Der 3D-Zwilling lädt erst, wenn er geöffnet wird.','Keine fremden Skripte, Schriften oder Tracker. Die Content-Security-Policy erlaubt nur eigene Dateien, und API-Antworten werden nie zwischengespeichert.','apps/web · packages/twin · packages/shared'],
- olk:['Outlook & Kalender (geplant)','Seitenleiste in Outlook: erkennt Mieter:innen am Absender und legt mit einem Klick ein Ticket an. Dazu ein Kalender-Abo mit allen Handwerkerterminen.','Gleiche API, gleiche Sitzung, gleiche Rechte. Der Abo-Link ist ein persönlicher, widerrufbarer Schlüssel.','—'],
+ olk:['Kalender & Handy (gebaut)','Mieter:innen sehen ihre Termine im Portal und übernehmen sie mit einem Klick als .ics in iPhone, Outlook oder Google. Terminanfragen kommen per E-Mail (mit Kalenderdatei) oder SMS; „Passt / Passt nicht“ landet direkt am Termin. Änderungen und Absagen aktualisieren denselben Kalendereintrag.','Antwortlinks gelten nur für einen Termin und eine Person, liegen nur als Hash vor und ändern beim bloßen Öffnen nichts (Mail-Scanner). Die .ics enthält keine anderen Teilnehmenden.','routes/appointments.ts · lib/ics.ts · 005_appointments.sql'],
  caddy:['Caddy','Nimmt alle Anfragen aus dem Internet an, holt und erneuert das HTTPS-Zertifikat selbst und leitet an die App weiter.','Erzwingt HTTPS (HSTS) und begrenzt die Upload-Größe. Auf dem Server sind nur die Ports 80 und 443 offen.','deploy/Caddyfile'],
  gate:['Türsteher (API)','Prüft bei jeder Anfrage: gültige Sitzung (nur der Hash liegt in der DB), CSRF-Token bei Änderungen, Rate-Limits und Eingaben per zod.','Erste Schranke: ohne gültige Sitzung keine Daten. Sperren oder Passwortwechsel beenden Sitzungen sofort.','apps/api/src/server.ts'],
  routes:['Routen','Die Fachlogik: Tickets, Häuser und Wohnungen, Pinnwand, Team, Onboarding, Betreiber-Konsole.','Jede Datenbankabfrage läuft über withCtx(): eine Transaktion mit gesetzter Rolle, Nutzer und Organisation. Ohne Kontext gibt es keine Daten.','apps/api/src/routes'],
  sso:['SSO-Anmeldung','Firmen-Login pro Verwaltung über jeden OpenID-Connect-Anbieter.','PKCE, state und nonce. Das Client-Secret ist verschlüsselt. Zuordnung nur über eine bestätigte E-Mail mit freigegebener Domain.','apps/api/src/routes/sso.ts'],
- integ:['Integrationen (geplant)','Mail-Eingang → Ticket, Kalender-Abo (ICS), Abgleich mit Microsoft 365 / Google, Teams-Benachrichtigungen.','Läuft mit derselben Kontextregel wie die Routen. Eingehende Mails von unbekannten Absendern landen in „Zu prüfen“.','—'],
+ integ:['Integrationen (geplant)','Mail-Eingang → Ticket, Outlook-Add-in, Abgleich mit Microsoft 365 / Google, Teams-Benachrichtigungen. (Termine mit .ics-Export, Mail/SMS-Anfrage und Erinnerung sind bereits fertig.)','Läuft mit derselben Kontextregel wie die Routen. Eingehende Mails von unbekannten Absendern landen in „Zu prüfen“.','—'],
  svc:['Dienste','Fotos neu kodieren (WebP, ohne EXIF), Adressen über OpenStreetMap auflösen, Umgebung für den Zwilling laden, nahe Schäden bündeln (Synergie-Radar).','Kein Foto behält GPS- oder Kameradaten. Dateinamen vergibt nur der Server.','apps/api/src/services'],
- worker:['Mail-Worker','Holt alle 3 Sekunden fällige Mails aus dem Postausgang und versendet sie. Bei Fehlern wiederholt er mit wachsendem Abstand, höchstens 8-mal.','Eigene Datenbankrolle hl_worker: sieht nur den Postausgang, keine Fachdaten. Nach dem Versand werden die Inhalte gelöscht.','apps/api/src/services/mail.ts'],
+ worker:['Mail- & SMS-Worker','Holt alle 3 Sekunden fällige Mails und SMS aus dem Postausgang und versendet sie, mit wachsendem Abstand bis zu 8 Versuche. Einmal pro Minute legt er fällige Terminerinnerungen an (Standard 24 h vorher).','Eigene Datenbankrolle hl_worker: sieht nur den Postausgang, keine Fachdaten. Inhalte werden nach dem Versand gelöscht.','apps/api/src/services/mail.ts · services/sms.ts'],
  pg:['PostgreSQL','Die eine Quelle der Wahrheit. Migrationen laufen bei jedem Start automatisch.','Die App-Rolle hl_app hat selbst keinerlei Rechte; sie darf nur in eine eingeschränkte Rolle wechseln.','apps/api/migrations'],
  fn:['Funktionen auth.* / platform.*','Eng begrenzte Türen für Login, Einladungen, Passwort-Reset, SSO und die Betreiber-Kennzahlen.','Nur hier kommt man an Passwort-Hashes und Sitzungen, und auch nur über genau definierte Fragen. Die Betreiber-Funktionen liefern nur Summen.','002_security.sql · 004_platform.sql'],
  tables:['Tabellen','Häuser, Wohnungen, Tickets, Kommentare, Pinnwand. Jede Zeile trägt ihre org_id.','Fremdschlüssel inklusive org_id: Ein Ticket kann technisch nicht auf das Haus einer anderen Verwaltung zeigen.','001_schema.sql'],
- rls:['Rollen-Gate + Row-Level-Security','Pro Anfrage: SET LOCAL ROLE hl_tenant, hl_staff oder hl_anon sowie app.org_id und app.user_id. Policies filtern jede Zeile.','Zweite, entscheidende Schranke. Selbst eine fehlerhafte Abfrage in den Routen sieht nur die erlaubten Zeilen. Das prüfen 65 Tests bei jedem Push.','002_security.sql · apps/api/src/db.ts'],
+ rls:['Rollen-Gate + Row-Level-Security','Pro Anfrage: SET LOCAL ROLE hl_tenant, hl_staff oder hl_anon sowie app.org_id und app.user_id. Policies filtern jede Zeile.','Zweite, entscheidende Schranke. Selbst eine fehlerhafte Abfrage in den Routen sieht nur die erlaubten Zeilen. Das prüfen 88 Tests bei jedem Push.','002_security.sql · apps/api/src/db.ts'],
  views:['Mieter-Sichten','Mieter:innen lesen Tickets nur über diese Sichten: öffentlicher Titel statt Original, kein Melder, keine Wohnung, keine internen Kommentare.','Die Anonymität ist eine Datenbank-Garantie, keine Frage der Oberfläche. Die Mieter-Rolle hat auf die Ticket-Tabellen gar kein Leserecht.','002_security.sql'],
  outbox:['Postausgang','Mails entstehen in derselben Transaktion wie die Aktion. Schlägt die Aktion fehl, entsteht auch keine Mail, und keine Mail geht verloren.','Benachrichtigungen enthalten nur den Titel, nie Melder:innen. Opt-out im Profil.','004_platform.sql'],
  files:['Fotos','Liegen auf dem Server-Volume unter org/<org>/tickets/<ticket>/. Später ist ein S3-kompatibler Speicher möglich.','Werden nur nach einer Rechteprüfung über dieselben Policies ausgeliefert, nie über eine öffentliche URL.','apps/api/src/services/storage.ts'],
@@ -329,7 +329,7 @@ const D={
  idp:['Firmen-Login','Microsoft Entra ID, Google Workspace, Keycloak, Zitadel, Okta: alles, was OpenID Connect spricht.','MFA- und Austrittsregeln der Kundin gelten automatisch. Hauslotse sieht nie ein Firmenpasswort.','docs/IDENTITAET.md'],
  m365:['Microsoft 365 / Google (geplant)','Kalender eintragen und frei/belegt lesen, Termine abgleichen.','Nur delegierte Rechte der einzelnen Person, jederzeit trennbar.','—'],
  osm:['OpenStreetMap','Nominatim (Adresse → Koordinaten) und Overpass (Gebäude, Straßen, Bäume im Umkreis von 250 m).','Es wird nur die Adresse des Hauses übertragen, nie Personendaten.','apps/api/src/services/osm.ts'],
- smtp:['E-Mail-Anbieter','Brevo, Mailjet, Amazon SES (Frankfurt) oder ein anderer SMTP-Anbieter in der EU. Auf dem Test-Server fängt Mailpit alles ab.','Vertrag zur Auftragsverarbeitung (AVV), SPF, DKIM und DMARC.','SMTP_URL in .env'],
+ smtp:['E-Mail- & SMS-Anbieter','E-Mail: Brevo, Mailjet, Amazon SES (Frankfurt) oder ein anderer SMTP-Anbieter in der EU. SMS (optional): seven.io (Berlin) oder Twilio, ca. 7,5–8 ct pro SMS. Auf dem Test-Server fängt Mailpit beides ab.','AVV, SPF/DKIM/DMARC. SMS nur nach Freischaltung durch die Verwaltung und bestätigter Nummer, Ratenlimits und erlaubte Ländervorwahlen gegen Kostenmissbrauch.','SMTP_URL · SMS_URL in der .env'],
  gh:['GitHub','Quellcode, Branches, Pull Requests.','Geheimnisse liegen nie im Repository, nur in der .env auf dem Server.','—'],
  ci:['GitHub Actions','Bei jedem Push: Typecheck, alle Tests gegen eine echte PostgreSQL, Web-Build, Prüfung der Abhängigkeiten.','Kein Image ohne grüne Tests.','.github/workflows/ci.yml'],
  ghcr:['Container-Image','Fertiges Image mit API und Web-App. :staging für den Test-Server, :latest für die Produktion, :sha-… zum Festnageln und für Rollbacks.','Läuft ohne Root, mit Healthcheck, nur Produktionsabhängigkeiten.','Dockerfile']};
@@ -354,14 +354,14 @@ const MECH=[
  {t:'Eine neue Hausverwaltung an Bord',w:'Ohne dass Sie Passwörter verschicken oder Daten für die Kundin anlegen müssen.',s:[
   ['Einladen','Betreiber-Konsole: Name + E-Mail'],['Einmal-Link','nur der Hash wird gespeichert, 14 Tage gültig',1],['Einrichten','Konto + Verwaltung, 30 Tage Testphase'],['Import','Adressliste einfügen'],['OpenStreetMap','Koordinaten + 3D-Umgebung'],['Briefe','Wohnungen + QR-Einladungen'],['Mieter:innen','scannen, melden']]},
  {t:'Vom Code auf den Server',w:'Jeder Push wird geprüft und als Image gebaut. Der Server holt nur fertige, getestete Images.',s:[
-  ['git push','Branch oder main'],['Tests','Typecheck + 65 Tests gegen Postgres',1],['Image','nach ghcr.io (:staging / :latest)'],['Server','docker compose pull'],['Start','Migrationen laufen automatisch'],['Rollback','älteren :sha-Tag eintragen']]}];
+  ['git push','Branch oder main'],['Tests','Typecheck + 88 Tests gegen Postgres',1],['Image','nach ghcr.io (:staging / :latest)'],['Server','docker compose pull'],['Start','Migrationen laufen automatisch'],['Rollback','älteren :sha-Tag eintragen']]}];
 
 const IDEAS=[
  {t:'Mail-Eingang wird Ticket',v:5,e:3,who:'Verwaltung, Mieter:innen ohne App',how:'Eigene Adresse wie schaden@ihre-verwaltung.de, z. B. als Weiterleitung. Der Mail-Anbieter liefert eingehende Mails per Webhook, oder Hauslotse liest ein Sammelpostfach über Microsoft Graph oder IMAP. Der Absender wird erkannt, Fotos landen ohne EXIF am Ticket. Antworten aus Hauslotse gehen als Mail raus, Rückantworten werden zu Kommentaren.',val:'Wer weiter mailt, landet trotzdem im System. Das Postfach wird leer statt voll.'},
  {t:'Outlook-Add-in „Hauslotse“',v:5,e:3,who:'Verwaltungsteam',how:'Office-Add-in (Seitenleiste) für Outlook Desktop, Web, Mac und Handy. Die IT verteilt es zentral über Microsoft 365, die Anmeldung läuft per SSO. Funktionen: Absender erkennen, Ticket anlegen, Mail oder Anhang (Angebot, Rechnung) an ein Ticket hängen, Handwerker beauftragen, Antwort mit Ticket-Link.',val:'Die Verwaltung muss Outlook nie verlassen. Der stärkste Verkaufsmoment in jeder Demo.'},
- {t:'Handwerker-Auftrag per Link mit Terminbestätigung',v:5,e:3,who:'Handwerker, Hausmeister:innen',how:'Auftragsmail mit Link: Fotos, Ort, Zugang, Ansprechperson. Buttons „Termin passt“, „Gegenvorschlag“, „Erledigt“ (mit Foto). Jede Antwort ändert den Ticket-Status, und die Mieter:innen werden automatisch informiert.',val:'Kein Hinterhertelefonieren mehr. Der Status stimmt, ohne dass jemand tippt.'},
- {t:'Kalender-Abo: wer kommt wann wohin',v:4,e:1,who:'Team, Hausmeister:innen, Handwerker',how:'Persönlicher ICS-Link pro Person, filterbar nach Häusern oder Gewerk. Funktioniert in Outlook, Google und Apple ohne App-Freigabe. Enthält Handwerkertermine, Sammeltermine, Begehungen und Wartungen, jeweils mit Adresse, Wohnungen und Link zum Ticket.',val:'Der Wochenplan steht dort, wo ohnehin alle hinschauen. In wenigen Tagen gebaut.'},
- {t:'Termin-Einladungen an Mieter:innen',v:4,e:1,who:'Mieter:innen',how:'Wird ein Termin gesetzt, bekommt die betroffene Person eine Mail mit Kalendereintrag (.ics). Bei Verschiebung wird derselbe Eintrag aktualisiert. Erinnerung am Vortag mit „Ich bin da / Bitte verschieben“.',val:'Weniger verschlossene Türen und weniger Leerfahrten, also direkt gesparte Handwerkerkosten.'},
+ {t:'Handwerker-Auftrag per Link (vorerst telefonisch)',v:5,e:3,who:'Handwerker, Hausmeister:innen',how:'Auftragsmail mit Link: Fotos, Ort, Zugang, Ansprechperson. Buttons „Termin passt“, „Gegenvorschlag“, „Erledigt“ (mit Foto). Jede Antwort ändert den Ticket-Status, und die Mieter:innen werden automatisch informiert.',val:'Kein Hinterhertelefonieren mehr. Der Status stimmt, ohne dass jemand tippt.'},
+ {t:'Kalender-Abo fürs Team (später)',v:4,e:1,who:'Team, Hausmeister:innen, Handwerker',how:'Persönlicher ICS-Link pro Person, filterbar nach Häusern oder Gewerk. Funktioniert in Outlook, Google und Apple ohne App-Freigabe. Enthält Handwerkertermine, Sammeltermine, Begehungen und Wartungen, jeweils mit Adresse, Wohnungen und Link zum Ticket.',val:'Der Wochenplan steht dort, wo ohnehin alle hinschauen. In wenigen Tagen gebaut.'},
+ {t:'✅ Terminanfrage & Erinnerung für Mieter:innen (gebaut)',v:4,e:1,who:'Mieter:innen',how:'Wird ein Termin gesetzt, bekommt die betroffene Person eine Mail mit Kalendereintrag (.ics) oder eine SMS, je nach eigener Wahl. „Passt / Passt nicht“ per Link oder im Portal landet direkt am Termin und im Ticketverlauf. Verschiebungen aktualisieren denselben Eintrag, 24 h vorher kommt eine Erinnerung.',val:'Weniger verschlossene Türen und weniger Leerfahrten, also direkt gesparte Handwerkerkosten.'},
  {t:'Terminfindung mit den Betroffenen',v:4,e:3,who:'Mieter:innen, Handwerker',how:'Der Handwerker schlägt Zeitfenster vor, die Betroffenen tippen in der App an, was passt. Hauslotse wählt das Fenster mit den meisten Zusagen und trägt es überall ein. Passt perfekt zu den Sammelterminen.',val:'Sammeltermine werden wirklich planbar, statt nur angekündigt.'},
  {t:'Tagesplan & Route für Hausmeister:innen',v:4,e:3,who:'Hausmeister:innen',how:'Neue Ansicht „Heute“: Karte und Zeitleiste aller Termine und Begehungen, sortiert als Route. Mit Kalender-Abo und Druckversion.',val:'Weniger Fahrzeit; die Synergie wird im Alltag sichtbar.'},
  {t:'Notfälle im Teams-Kanal',v:3,e:1,who:'Verwaltungsteam',how:'Webhook in einen Teams-Kanal (oder Slack): Notfall-Tickets erscheinen als Karte mit „Übernehmen“. Später als vollständige Teams-App.',val:'Notfälle erreichen sofort die richtigen Leute, auch außerhalb des Portals.'},

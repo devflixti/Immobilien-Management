@@ -55,6 +55,18 @@
 - Nach dem Versand werden Mail-Inhalte (Links, Namen) gelöscht; übrig bleiben nur Empfänger, Vorlage und Zeitpunkt.
 - Benachrichtigungs-Mails nennen nur den Titel, nie Melder:innen oder interne Inhalte. Jede:r kann sie im Profil abschalten.
 
+### Termine
+- Mieter:innen lesen Termine nur über eine eigene Sicht: **ihre eigenen** Termine, ohne andere Teilnehmende, ohne interne Notizen und mit Ticket-Bezug nur, wenn sie das Ticket ohnehin sehen dürfen. Termine anderer Verwaltungen sind per RLS unsichtbar.
+- **Antwortlinks** in Mail und SMS: 24 zufällige Bytes, nur als SHA-256-Hash gespeichert, gültig für genau **einen Termin und eine Person**, Ablauf mit dem Termin. Der Link zeigt nur Datum, Titel und Adresse.
+- Ein **Aufruf des Links ändert nichts**: Mail-Scanner öffnen Links automatisch. Zu- oder Absage erfordert einen Klick auf der Seite (POST).
+- Die Antwort wird mit Herkunft (Portal oder Link) gespeichert und erscheint im Ticketverlauf. Absagen nach Terminbeginn oder für abgesagte Termine werden abgelehnt.
+
+### SMS
+- Handynummern sind nur für die Person selbst sichtbar. Die Verwaltung sieht nur den gewählten Kanal (E-Mail/SMS/keine), **nie die Nummer**.
+- Eine Nummer gilt erst nach Bestätigung mit einem 6-stelligen Code (Hash, 10 min gültig, max. 5 Versuche).
+- **Schutz vor Kostenmissbrauch** (SMS-Pumping): max. 3 Codes pro Person und Stunde, max. 30 pro Verwaltung und Tag, nur erlaubte Ländervorwahlen (Standard DE/AT/CH), SMS nur, wenn die Verwaltung sie freigeschaltet hat.
+- Wie bei E-Mails wird der SMS-Text nach dem Versand aus dem Postausgang gelöscht.
+
 ### Fotos & Dateien
 - Upload nur als Bild (max. 15 MB, max. 20 pro Ticket). Jedes Bild wird mit `sharp` **neu kodiert** (WebP). **EXIF-, GPS- und Kameradaten werden entfernt.**
 - Dateinamen und Pfade erzeugt ausschließlich der Server (`org/<org>/tickets/<ticket>/<uuid>.webp`). Ausgeliefert wird nur nach einer Berechtigungsprüfung über dieselben RLS-Policies, nie als öffentliche URL.
@@ -71,7 +83,7 @@
 
 ## 3. Automatische Tests
 
-`pnpm test` startet 65 Tests gegen eine echte PostgreSQL-Datenbank. Die CI führt sie bei jedem Push aus. Geprüft wird unter anderem:
+`pnpm test` startet 88 Tests gegen eine echte PostgreSQL-Datenbank. Die CI führt sie bei jedem Push aus. Geprüft wird unter anderem:
 
 - Mieter A sieht weder Tickets noch Fotos noch Kommentare von Mieter B, auch nicht bei direktem Zugriff per ID.
 - Ein öffentliches Ticket zeigt Nachbarn **nicht**, wer es gemeldet hat, nur den öffentlichen Text.
@@ -85,6 +97,8 @@
 - Einladungslinks gelten nur einmal, nur für die eingeladene E-Mail und lassen sich zurückziehen.
 - Passwort-Reset: gleiche Antwort für unbekannte E-Mails, einmalig, alle Sitzungen enden.
 - Der Mail-Worker kann keine Fachdaten lesen; Inhalte werden nach dem Versand gelöscht.
+- Termine: Mieter:innen sehen nur eigene Termine und keine anderen Teilnehmenden; ein Antwortlink gilt nur für seinen Termin und seine Person; GET auf den Link ändert nichts; Datenbankrolle `hl_tenant` kann die Termin-Tabellen nicht direkt lesen.
+- SMS: nur mit Freischaltung der Verwaltung und bestätigter Nummer, Ratenlimits greifen, Verwaltung sieht keine Handynummern, Kanal „keine“ unterdrückt Nachrichten.
 - **SSO-Ablauf gegen einen echten OIDC-Testserver**: Verknüpfung per bestätigter E-Mail, keine Anmeldung fremder Domains, unbestätigter E-Mails oder nicht eingeladener Personen; manipulierter `state` und fehlendes Cookie werden abgelehnt; das Secret wird nie zurückgegeben.
 
 ## 4. Betrieb – Checkliste vor dem Echtbetrieb

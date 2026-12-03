@@ -13,7 +13,7 @@ Für einen **Test-Server (Staging)** brauchen Sie etwa 45 Minuten und rund **5 �
  ─────────────┐        ┌──────────────────────┐            ┌──────────────────────────────────────┐
   git push    │ ─────▶ │ Actions (CI)          │            │  Caddy  ◀── HTTPS (Let's Encrypt)     │
               │        │  • Typecheck          │            │    │                                  │
-              │        │  • 65 Tests gegen     │   docker   │    ▼                                  │
+              │        │  • 88 Tests gegen     │   docker   │    ▼                                  │
               │        │    echte PostgreSQL   │   pull     │  app (API + Web, 1 Container)         │
               │        │  • Image bauen        │ ─────────▶ │    │  ├─ Mail-Worker ──▶ SMTP-Anbieter │
               │        │  → ghcr.io/…:staging  │            │    ▼                                  │
@@ -30,6 +30,7 @@ Für einen **Test-Server (Staging)** brauchen Sie etwa 45 Minuten und rund **5 �
 | **Domain**, z. B. bei INWX oder Hetzner | `portal.ihre-domain.de` | ca. 1 €/Monat |
 | **TLS-Zertifikat** | Caddy holt es automatisch von Let's Encrypt | 0 € |
 | **E-Mail-Versand** (Brevo, Mailjet, Amazon SES eu-central-1, Postmark EU) | Einladungen, Passwort-Reset, Benachrichtigungen | 0–15 €/Monat |
+| **SMS** (optional: seven.io oder Twilio) | Terminanfragen und Erinnerungen für Mieter:innen, die SMS gewählt haben | ca. 7,5–8 ct pro SMS, nur Verbrauch |
 | **Offsite-Backup**: Hetzner Storage Box BX11 (1 TB) | Kopie der DB-Sicherungen und Fotos außerhalb des Servers | ca. 4 €/Monat |
 | **Monitoring**: Uptime Kuma (selbst gehostet) oder Better Stack/UptimeRobot (Free) | Alarm, wenn das Portal nicht erreichbar ist | 0 € |
 | **CI/CD + Image-Registry**: GitHub Actions + GHCR | Tests, Build, Auslieferung | 0 € bei üblichem Volumen |
@@ -75,6 +76,7 @@ Mindestens diese Werte setzen:
 | `HAUSLOTSE_IMAGE` | Test-Server: `ghcr.io/devflixti/immobilien-management:staging` |
 | `SMTP_URL` | Test-Server: `smtp://mailpit:1025` (alle Mails landen im Test-Postfach) |
 | `MAILPIT_AUTH` | `team:<passwort>` für das Test-Postfach |
+| `SMS_URL` | Test-Server: `mail:` (SMS landen als Mail in Mailpit, Empfänger `sms-49170…@sms.test`). Leer lassen = kein SMS-Kanal |
 
 Ist das GitHub-Paket privat, meldet sich der Server einmalig an. Dafür brauchen Sie einen Personal Access Token (classic) mit nur dem Recht `read:packages`:
 
@@ -133,7 +135,39 @@ SMTP_URL=smtps://BENUTZER:PASSWORT@smtp-relay.brevo.com:465
 MAIL_FROM=Hausverwaltung XY <portal@ihre-domain.de>
 ```
 
+Optional SMS (siehe unten):
+
+```
+SMS_URL=seven://IHR_API_KEY
+```
+
 Beim Mail-Anbieter tragen Sie **SPF, DKIM und DMARC** für die Absenderdomain ein, sonst landen Einladungen im Spam.
+
+### SMS für Termine (optional)
+
+Mieter:innen wählen im Profil, wie sie über Termine informiert werden: **E-Mail** (Standard), **SMS** oder **gar nicht**. SMS gibt es nur, wenn alle drei Bedingungen erfüllt sind:
+
+1. Der Server hat einen SMS-Anbieter (`SMS_URL`).
+2. Die Verwaltung hat SMS unter *Einstellungen → SMS für Termine* eingeschaltet (nur Admins). Dort steht auch der Verbrauch dieses und des letzten Monats.
+3. Die Person hat ihre Handynummer mit einem 6-stelligen Code bestätigt.
+
+Fehlt etwas davon, geht die Nachricht automatisch per E-Mail raus.
+
+| `SMS_URL` | Anbieter | Preis Deutschland (ca., netto) |
+|---|---|---|
+| `seven://API_KEY` | seven.io, Berlin, AVV nach DSGVO, Prepaid | 7,5 ct |
+| `twilio://SID:TOKEN@+49151…` | Twilio (oder `@MG…` für einen Messaging-Service) | ca. 8 ct |
+| `mail:` | Test-Server: SMS als Mail in Mailpit | 0 € |
+| `log:` | nur ins Log (Standard in der Entwicklung) | 0 € |
+
+**Rechenbeispiel:** 200 Mieter:innen, davon 30 % mit SMS, je 3 Termine im Jahr mit Anfrage und Erinnerung → 360 SMS ≈ **27–29 € pro Jahr**.
+
+Kostenschutz ist eingebaut:
+- Nur Nummern mit den Vorwahlen aus `SMS_ALLOWED_PREFIXES` (Standard DE, AT, CH)
+- Bestätigungscodes: höchstens 3 pro Person und Stunde sowie 30 pro Verwaltung und Tag
+- SMS-Texte bleiben unter 160 Zeichen und enthalten nur Datum, Uhrzeit, Titel und einen Antwortlink
+
+Weitere Einstellungen: `SMS_FROM` (Absendername, max. 11 Zeichen) und `APPT_REMINDER_HOURS` (Erinnerung, Standard 24 h vorher).
 
 ## 6. Updates und Rollback
 
@@ -202,13 +236,17 @@ docker compose exec app node --import tsx src/cli.ts operator reset-link person@
   ```bash
   docker compose exec db psql -U postgres hauslotse -c "select status, count(*) from email_outbox group by 1"
   ```
-  Bleibt `failed` stehen, stimmt der SMTP-Zugang nicht.
+  ```bash
+  docker compose exec db psql -U postgres hauslotse -c "select channel, status, count(*) from email_outbox group by 1, 2"
+  ```
+  Bleibt `failed` stehen, stimmt der SMTP-Zugang (bzw. bei `channel = sms` der SMS-Zugang) nicht.
 - **Fehler-Tracking** (später): GlitchTip, selbst gehostet und Sentry-kompatibel.
 
 ## 10. Checkliste vor dem ersten echten Kunden
 
 - [ ] Produktions-Image (`:latest` oder fester `:sha-…`), **kein** Mailpit-Profil
 - [ ] SMTP-Anbieter mit AVV; SPF, DKIM und DMARC gesetzt; Test-Mail kommt nicht im Spam an
+- [ ] Falls SMS genutzt: Anbieter-Konto mit AVV, Guthaben-Warnung eingerichtet, Test-SMS an eigenes Handy
 - [ ] Offsite-Backup läuft, Wiederherstellung einmal getestet
 - [ ] Monitoring alarmiert per E-Mail oder Push
 - [ ] Impressum und Datenschutzerklärung verlinkt, AVV-Vorlage für Kund:innen vorbereitet
