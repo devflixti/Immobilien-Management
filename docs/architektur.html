@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hauslotse Architektur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: technical reference someone keeps open while building
+   IDEA   the product's own wiring schematic (Blockschaltbild), layers as coloured bands, security gates in signal red
+   PICTURE one large clickable schematic; click a block → what it does, how it protects, where in the code
+   COLOUR Hauslotse paper #efece6, ink #1c1c1e, accent #e4572e only for gates and the selected path; zones in quiet tints
+   TYPE   Inter Tight 700 for titles, Inter for text (same as the app)
+   LAYOUT title band, schematic full width with detail panel at right (below on phone), then layers, mechanisms, integrations */
+:root{color-scheme:light dark;
+--bg:light-dark(#efece6,#0f1114);--card:light-dark(#fbfaf8,#17191d);--ink:light-dark(#1c1c1e,#f1f1f3);--ink2:light-dark(#55565b,#a6a9b0);--ink3:light-dark(#8b8c91,#737780);
+--line:light-dark(rgba(28,28,30,.12),rgba(255,255,255,.12));--acc:light-dark(#d9481f,#ff7a50);--accsoft:light-dark(rgba(228,87,46,.12),rgba(255,122,80,.16));
+--z1:light-dark(#f7f5f1,#1a1c20);--z2:light-dark(#e6e4df,#202329);--z3:light-dark(#f5e9e1,#2a201c);--z4:light-dark(#e3eaf3,#18212d);--z5:light-dark(#ece6d6,#25221a);--z6:light-dark(#e4e6e8,#1d2024);
+--box:light-dark(#ffffff,#22252b);--plan:light-dark(#6b5bd2,#a99cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:clamp(26px,3vw,34px)}
+h3{font-size:19px}
+p{margin:.4em 0}
+code{font:13.5px/1.4 ui-monospace,"SF Mono",Menlo,monospace;overflow-wrap:anywhere;background:var(--accsoft);padding:1px 5px;border-radius:5px}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--ink2);max-width:62ch;margin-top:12px}
+nav.toc{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+nav.toc a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14.5px;padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+nav.toc a:hover{border-color:var(--acc)}
+.top{background:var(--card);border-bottom:1px solid var(--line)}
+.meta{color:var(--ink3);font-size:13.5px;margin-top:10px}
+.schem{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;margin-top:22px;align-items:start}
+.scroll{overflow-x:auto;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+#sch{display:block;width:100%;min-width:880px;height:auto}
+#sch text{font-family:Inter,system-ui,sans-serif}
+#sch .bx{cursor:pointer}
+#sch .bx rect{transition:stroke .15s}
+#sch .bx:hover rect.b{stroke:var(--acc)}
+#sch .bx.sel rect.b{stroke:var(--acc);stroke-width:2.5}
+#sch .bx:focus{outline:none}
+#sch .bx:focus-visible rect.b{stroke:var(--acc);stroke-width:3}
+#sch .e{fill:none;stroke:var(--ink3);stroke-width:1.5}
+#sch .e.on{stroke:var(--acc);stroke-width:2.5}
+#sch .e.pl{stroke:var(--plan);stroke-dasharray:5 4}
+#sch .el{font-size:11.5px;fill:var(--ink2);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+#sch .el.on{fill:var(--acc);font-weight:600}
+#sch.noplan .pl,#sch.noplan .plg{display:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;position:sticky;top:16px}
+.panel .k{font-size:13px;color:var(--ink3);margin-top:14px}
+.panel h3{margin-bottom:6px}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--accsoft);color:var(--acc);margin-bottom:8px}
+.chip.p{background:color-mix(in srgb,var(--plan) 15%,transparent);color:var(--plan)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--ink2);margin-top:12px}
+.legend i{display:inline-block;width:22px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.tog{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--ink)}
+.tog input{width:18px;height:18px;accent-color:var(--plan)}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card);border-radius:16px;overflow:hidden}
+th{text-align:left;font-size:13px;font-weight:600;color:var(--ink3);padding:12px 14px;border-bottom:1px solid var(--line)}
+td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td b{display:block}
+.mechs{display:grid;gap:16px;margin-top:22px}
+.mech{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.mech p.why{color:var(--ink2);max-width:80ch}
+ol.chain{list-style:none;display:flex;gap:0;padding:0;margin:16px 0 0;flex-wrap:wrap;row-gap:12px}
+ol.chain li{position:relative;flex:1 1 140px;max-width:220px;background:var(--z1);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-right:26px;font-size:14px;line-height:1.35}
+ol.chain li b{display:block;font-size:14.5px;margin-bottom:3px}
+ol.chain li span{color:var(--ink2)}
+ol.chain li::after{content:"";position:absolute;right:-22px;top:50%;width:16px;height:2px;background:var(--ink3)}
+ol.chain li::before{content:"";position:absolute;right:-23px;top:calc(50% - 4px);border:5px solid transparent;border-left:7px solid var(--ink3);border-right:0}
+ol.chain li:last-child::after,ol.chain li:last-child::before{display:none}
+ol.chain li.g{background:var(--accsoft);border-color:color-mix(in srgb,var(--acc) 45%,transparent)}
+ol.chain li.g b{color:var(--acc)}
+.alt{background:var(--card);border-block:1px solid var(--line)}
+.find{font-size:clamp(22px,2.6vw,30px);font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.15;max-width:30ch;margin-top:10px}
+.mocks{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;margin-top:22px}
+.mock{border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}
+.mock .bar{display:flex;gap:6px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink3)}
+.mock .bar i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.mail{display:grid;grid-template-columns:minmax(0,1fr) 230px}
+.mail .msg{padding:16px;font-size:14.5px}
+.mail .from{display:flex;gap:10px;align-items:center}
+.av{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:13px;background:#f3d9cf;color:#7a2e14;flex:none}
+.att{display:inline-flex;gap:8px;align-items:center;margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;background:var(--card)}
+.att svg{flex:none}
+.side{border-left:1px solid var(--line);background:var(--card);padding:14px;font-size:13.5px}
+.side .hd{font-weight:700;display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.side .hit{background:var(--z1);border-radius:10px;padding:8px 10px;margin-bottom:8px;line-height:1.35}
+.side .hit b{display:block}
+.side .btn{display:block;text-align:center;border-radius:10px;padding:8px;font-weight:600;margin-top:6px;border:1px solid var(--line);background:var(--box)}
+.side .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cal{display:grid;grid-template-columns:44px repeat(5,minmax(0,1fr));font-size:12px}
+.cal .h{padding:8px 4px;text-align:center;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--line)}
+.cal .t{color:var(--ink3);text-align:right;padding-right:6px;height:38px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.cal .c{position:relative;border-left:1px solid var(--line);border-top:1px solid var(--line);height:38px}
+.ev{position:absolute;left:3px;right:3px;border-radius:7px;padding:4px 6px;line-height:1.25;color:#1c1c1e;overflow:hidden;z-index:1}
+.ev b{display:block;font-size:12px}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px;margin-top:22px}
+.idea{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px}
+.idea .row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.idea .n{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;color:var(--acc);font-size:15px}
+.meters{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:13px;color:var(--ink2)}
+.m{height:8px;background:var(--z2);border-radius:9px;overflow:hidden}
+.m i{display:block;height:100%;background:var(--acc);border-radius:9px}
+.m.ef i{background:var(--ink3)}
+.idea dl{margin:4px 0 0;display:grid;gap:6px}
+.idea dt{font-size:13px;color:var(--ink3)}
+.idea dd{margin:0;font-size:14.5px}
+.stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.stage{border-top:4px solid var(--acc);background:var(--card);border-radius:0 0 16px 16px;padding:18px}
+.stage:nth-child(2){border-color:color-mix(in srgb,var(--acc) 65%,var(--ink3))}
+.stage:nth-child(3){border-color:var(--ink3)}
+.stage ul{padding-left:18px;margin:8px 0 0}
+.sec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin-top:16px}
+.sec div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14.5px}
+footer{color:var(--ink3);font-size:13.5px}
+@media(max-width:980px){.schem{grid-template-columns:minmax(0,1fr)}.panel{position:static}.mocks{grid-template-columns:minmax(0,1fr)}.stages{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.mail{grid-template-columns:minmax(0,1fr)}.side{border-left:0;border-top:1px solid var(--line)}
+table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px 3px 8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.8em;margin-inline-start:-8em;color:var(--ink3);font-size:12.5px}
+ol.chain{flex-direction:column}ol.chain li{max-width:none;margin:0 0 20px}ol.chain li::after{right:auto;left:22px;top:auto;bottom:-17px;width:2px;height:12px}ol.chain li::before{right:auto;left:18px;top:auto;bottom:-22px;border:5px solid transparent;border-top:7px solid var(--ink3);border-bottom:0}}
+@media(prefers-reduced-motion:reduce){#sch .bx rect{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>Hauslotse: wie alles zusammenhängt</h1>
+    <p class="lead">Ein Server, eine Datenbank, die selbst über die Mandantentrennung wacht, und eine App für drei Gruppen: Mieter:innen, Verwaltungsteams und Sie als Betreiber:in. Klicken Sie auf einen Block, um zu sehen, was er tut, wie er schützt und wo er im Code liegt.</p>
+    <nav class="toc" aria-label="Abschnitte">
+      <a href="#ueberblick">Blockschaltbild</a><a href="#schichten">Schichten</a><a href="#mechanismen">Mechanismen</a><a href="#integrationen">Outlook, Kalender &amp; Co.</a>
+    </nav>
+    <p class="meta">Stand v0.2, Dezember 2026 · liegt im Repository unter <code>docs/architektur.html</code></p>
+  </div>
+</header>
+
+<section class="band" id="ueberblick">
+  <div class="wrap">
+    <h2>Blockschaltbild</h2>
+    <div class="legend">
+      <span><i style="background:var(--acc)"></i>Sicherheits-Schranke</span>
+      <span><i style="background:transparent;border:2px dashed var(--plan)"></i>geplant (Integrationen)</span>
+      <label class="tog"><input type="checkbox" id="showplan" checked> Geplantes zeigen</label>
+    </div>
+    <div class="schem">
+      <figure style="margin:0">
+        <div class="scroll"><svg id="sch" viewBox="0 0 1240 816" role="img" aria-label="Blockschaltbild: Geräte sprechen über Caddy mit der API; die API setzt pro Anfrage Rolle und Organisation in PostgreSQL, wo Row-Level-Security filtert; Mail-Worker, Dienste und SSO sprechen mit externen Diensten; GitHub Actions liefert das Image auf den Server."></svg></div>
+        <figcaption class="meta">Jede Anfrage durchläuft zwei Schranken: die Sitzungsprüfung in der API und das Rollen-Gate in der Datenbank. Selbst ein Programmierfehler in den Routen kann deshalb keine fremden Daten lesen. Auf dem Handy seitlich wischen.</figcaption>
+      </figure>
+      <aside class="panel" id="panel" aria-live="polite"></aside>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="schichten">
+  <div class="wrap">
+    <h2>Sechs Schichten, jede mit einer eigenen Schutzaufgabe</h2>
+    <p class="lead">Von oben nach unten im Bild. Die gemeinsame Sprache verbindet Oberfläche und Server, die Auslieferung bringt alles auf den Server.</p>
+    <div style="overflow-x:auto;margin-top:18px">
+    <table class="stack">
+      <thead><tr><th>Schicht</th><th>Aufgabe</th><th>Technik</th><th>Im Code</th><th>Schutz</th></tr></thead>
+      <tbody id="layers"></tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="mechanismen">
+  <div class="wrap">
+    <h2>Die sechs Mechanismen, auf die alles hinausläuft</h2>
+    <p class="lead">Jeder Ablauf als Kette. Rot markiert ist die Stelle, an der etwas verweigert werden kann.</p>
+    <div class="mechs" id="mechs"></div>
+  </div>
+</section>
+
+<section class="band alt" id="integrationen">
+  <div class="wrap">
+    <h2>Integrationen: Outlook, Kalender &amp; Co.</h2>
+    <p class="find">Größter Hebel: Hauslotse dorthin bringen, wo Verwaltungen ohnehin arbeiten, ins Postfach und in den Kalender.</p>
+    <p class="lead">Heute kommen Schadensmeldungen per Mail, Telefon und Zettel. Termine stehen in Outlook, im Kopf des Hausmeisters oder nirgends. Die folgenden Bausteine machen Hauslotse zur Drehscheibe, ohne dass jemand sein Werkzeug wechseln muss.</p>
+
+    <div class="mocks">
+      <div class="mock" aria-label="Entwurf: Seitenleiste im Mailprogramm">
+        <div class="bar"><i></i><i></i><i></i><span style="margin-left:6px">Mailprogramm (z. B. Outlook) · Seitenleiste „Hauslotse“</span></div>
+        <div class="mail">
+          <div class="msg">
+            <div class="from"><span class="av">MM</span><div><b>Mia Mieterin</b><div style="color:var(--ink3);font-size:13px">heute, 08:12</div></div></div>
+            <h3 style="margin:14px 0 6px;font-size:17px">Heizung im Kinderzimmer bleibt kalt</h3>
+            <p>Guten Morgen, seit dem Wochenende wird der Heizkörper im Kinderzimmer nicht mehr warm. Entlüften hat nichts gebracht. Ich bin vormittags meistens zu Hause.</p>
+            <p>Viele Grüße<br>Mia Mieterin</p>
+            <span class="att"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="3" width="16" height="12" rx="2" fill="none" stroke="currentColor"/><circle cx="6" cy="7" r="1.6" fill="currentColor"/><path d="M2 14l5-5 3 3 2-2 4 4" fill="none" stroke="currentColor"/></svg>heizkoerper.jpg · 2,1 MB</span>
+          </div>
+          <div class="side">
+            <div class="hd"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9l7-6 7 6v7H2z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="2" fill="var(--acc)"/></svg>Hauslotse</div>
+            <div class="hit"><b>Erkannt: Mia Mieterin</b>Haus Hauptstraße · WE 04<br><span style="color:var(--ink3)">1 offenes Ticket</span></div>
+            <div class="hit" style="background:var(--accsoft)"><b>Ähnlich im Haus</b>2 Heizungsmeldungen diese Woche (WE 02, WE 05). Sammeltermin mit Wärme &amp; Co. KG möglich.</div>
+            <span class="btn pri">Als Ticket anlegen</span>
+            <span class="btn">Zu Sammeltermin Heizung</span>
+            <span class="btn">Antwort mit Ticket-Link</span>
+          </div>
+        </div>
+      </div>
+      <div class="mock" aria-label="Entwurf: abonnierter Hauslotse-Kalender">
+        <div class="bar"><i></i><i></i><i></i><span style="margin-left:6px">Kalender · abonniert „Hauslotse – Handwerker“</span></div>
+        <div class="cal" id="cal"></div>
+      </div>
+    </div>
+    <p class="meta">Entwürfe mit Beispieldaten aus der Demo-Verwaltung, noch nicht gebaut.</p>
+
+    <h3 style="margin-top:40px">Ideen, nach Wirkung sortiert</h3>
+    <div class="ideas" id="ideas"></div>
+
+    <h3 style="margin-top:40px">Empfohlene Reihenfolge</h3>
+    <div class="stages">
+      <div class="stage"><h3>1 · Termine überall</h3><p style="color:var(--ink2)">Größenordnung 2–3 Wochen. Braucht keine Freigabe von Microsoft oder Google.</p><ul><li>Kalender-Abo (ICS) für Team, Hausmeister:innen und Handwerker</li><li>Termin-Einladungen per Mail an Mieter:innen</li><li>Handwerker-Auftrag per Link mit „Termin passt / erledigt“</li></ul></div>
+      <div class="stage"><h3>2 · Das Postfach wird zum Eingang</h3><p style="color:var(--ink2)">Größenordnung 3–4 Wochen. Baut auf der Absender-Erkennung auf.</p><ul><li>schaden@ihre-verwaltung.de → Ticket</li><li>Antworten per Mail landen als Kommentar am Ticket</li><li>Notfälle als Karte im Teams-Kanal</li></ul></div>
+      <div class="stage"><h3>3 · Hauslotse in Outlook</h3><p style="color:var(--ink2)">Größenordnung 4–6 Wochen. Nutzt SSO und die Erkennung aus Stufe 2.</p><ul><li>Outlook-Add-in (Desktop, Web, Mac, Handy)</li><li>Terminfindung mit Mieter:innen</li><li>Zwei-Wege-Abgleich mit Microsoft 365 / Google, inklusive frei/belegt</li></ul></div>
+    </div>
+
+    <h3 style="margin-top:40px">Damit sich dabei nichts vermischt</h3>
+    <div class="sec">
+      <div><b>Kalender-Links sind Schlüssel.</b> Jede Person bekommt einen eigenen, geheimen Abo-Link, der jederzeit widerrufen werden kann. Er enthält nur, was diese Person ohnehin sehen darf: Mieter:innen nur den eigenen Termin, ohne Namen von Nachbarn.</div>
+      <div><b>Absender lassen sich fälschen.</b> Eingehende Mails von unbekannten oder nicht bestätigten Absendern landen in „Zu prüfen“ und werden nie automatisch für das Haus sichtbar. Das SPF/DKIM-Ergebnis wird mitgespeichert.</div>
+      <div><b>Das Add-in hat keine Sonderrechte.</b> Es ruft dieselbe API mit derselben Sitzung auf; Rollen-Gate und RLS gelten unverändert. Die Anmeldung läuft über das Firmenkonto (SSO).</div>
+      <div><b>Microsoft-/Google-Zugriff nur im Namen der Person.</b> Hauslotse bekommt nur delegierte Kalenderrechte, keine organisationsweiten App-Berechtigungen, und die Person kann den Zugriff jederzeit trennen.</div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">Hauslotse · Architektur-Übersicht v0.2 · Details: <code>docs/ARCHITEKTUR.md</code>, <code>docs/SICHERHEIT.md</code>, <code>docs/IDENTITAET.md</code>, <code>docs/BETRIEB.md</code></div>
+</footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+
+/* ---------- Zonen, Blöcke, Kanten (Koordinaten im viewBox 1240×816) */
+const zones=[
+ {x:20,y:16,w:940,h:174,f:'--z1',t:'Geräte · läuft im Browser oder als App'},
+ {x:20,y:210,w:940,h:80,f:'--z2',t:'Rand'},
+ {x:20,y:300,w:940,h:200,f:'--z3',t:'Anwendung · Node.js + Fastify'},
+ {x:20,y:512,w:940,h:148,f:'--z4',t:'Daten'},
+ {x:972,y:300,w:252,h:200,f:'--z5',t:'Außenwelt'},
+ {x:20,y:700,w:1204,h:100,f:'--z6',t:'Auslieferung'}];
+const B=[
+ {id:'tenant',x:40,y:44,w:200,h:48,t:'Mieter:in',s:'Handy · installierbare App'},
+ {id:'team',x:270,y:44,w:200,h:48,t:'Team der Verwaltung',s:'Browser · Passwort oder SSO'},
+ {id:'op',x:500,y:44,w:200,h:48,t:'Betreiber:in',s:'Betreiber-Konsole'},
+ {id:'trade',x:730,y:44,w:200,h:48,t:'Handwerker',s:'Auftrag per Link',plan:1},
+ {id:'web',x:40,y:120,w:660,h:56,t:'Web-App (React)',s:'Melden · Cockpit · Pinnwand · Konsole · 3D-Zwilling'},
+ {id:'olk',x:730,y:120,w:200,h:56,t:'Outlook & Kalender',s:'Add-in · Kalender-Abo',plan:1},
+ {id:'caddy',x:40,y:232,w:890,h:44,t:'Caddy',s:'HTTPS mit automatischem Zertifikat · Kompression · Sicherheits-Header',row:1},
+ {id:'gate',x:40,y:326,w:160,h:154,t:'Türsteher',s:'Sitzung · CSRF · Limits',g:1},
+ {id:'routes',x:250,y:326,w:310,h:154,t:'Routen',s:'auth · tickets · häuser · pinnwand · team · plattform · onboarding · sso',wrap:1},
+ {id:'sso',x:610,y:326,w:320,h:34,t:'SSO-Anmeldung',s:'OpenID Connect',row:1},
+ {id:'integ',x:610,y:366,w:320,h:34,t:'Integrationen',s:'Mail-Eingang · ICS · Sync',row:1,plan:1},
+ {id:'svc',x:610,y:406,w:320,h:34,t:'Dienste',s:'Fotos · OSM · Synergie-Radar',row:1},
+ {id:'worker',x:610,y:446,w:320,h:34,t:'Mail-Worker',s:'alle 3 s, mit Wiederholung',row:1},
+ {id:'pg',x:40,y:540,w:750,h:110,t:'PostgreSQL 16 · Mandantentrennung per Row-Level-Security',c:1},
+ {id:'fn',x:52,y:572,w:110,h:64,t:'Funktionen',s:'auth.* platform.*'},
+ {id:'tables',x:178,y:572,w:110,h:64,t:'Tabellen',s:'jede Zeile mit org_id'},
+ {id:'rls',x:335,y:572,w:140,h:64,t:'Rollen-Gate',s:'SET ROLE + Policies',g:1},
+ {id:'views',x:525,y:572,w:110,h:64,t:'Mieter-Sichten',s:'ohne Melder'},
+ {id:'outbox',x:660,y:572,w:120,h:64,t:'Postausgang',s:'E-Mail-Warteschlange'},
+ {id:'files',x:810,y:548,w:120,h:44,t:'Fotos',s:'WebP, ohne EXIF'},
+ {id:'backup',x:810,y:604,w:120,h:44,t:'Backup',s:'täglich'},
+ {id:'idp',x:990,y:326,w:216,h:34,t:'Firmen-Login',s:'Entra · Google · Keycloak',row:1},
+ {id:'m365',x:990,y:366,w:216,h:34,t:'Microsoft 365 / Google',s:'Graph',row:1,plan:1},
+ {id:'osm',x:990,y:406,w:216,h:34,t:'OpenStreetMap',s:'Adressen · Umgebung',row:1},
+ {id:'smtp',x:990,y:446,w:216,h:34,t:'E-Mail-Anbieter',s:'SMTP · EU',row:1},
+ {id:'gh',x:40,y:730,w:190,h:52,t:'GitHub',s:'Code · Branches'},
+ {id:'ci',x:290,y:730,w:250,h:52,t:'GitHub Actions',s:'Typecheck · 65 Tests · Build'},
+ {id:'ghcr',x:600,y:730,w:200,h:52,t:'Container-Image',s:'ghcr.io · :staging/:latest'}];
+const E=[
+ {a:'tenant',b:'web',d:'M140 92V120'},{a:'team',b:'web',d:'M370 92V120'},{a:'op',b:'web',d:'M600 92V120'},
+ {a:'trade',b:'olk',d:'M830 92V120',p:1},
+ {a:'web',b:'caddy',d:'M370 176V232',l:'HTTPS · Cookie + CSRF-Token',lx:380,ly:209},
+ {a:'olk',b:'caddy',d:'M830 176V232',l:'API · ICS-Abo',lx:840,ly:209,p:1},
+ {a:'caddy',b:'gate',d:'M120 276V326',l:'/api/*',lx:128,ly:305},
+ {a:'gate',b:'routes',d:'M200 403H250',l:'Kontext',lx:225,ly:396,m:1},
+ {a:'routes',b:'sso',d:'M560 343H610'},{a:'routes',b:'integ',d:'M560 383H610',p:1},{a:'routes',b:'svc',d:'M560 423H610'},
+ {a:'sso',b:'idp',d:'M930 343H990',l:'OIDC',lx:960,ly:337,m:1},
+ {a:'integ',b:'m365',d:'M930 383H990',l:'Graph',lx:960,ly:377,m:1,p:1},
+ {a:'svc',b:'osm',d:'M930 418H990',l:'HTTPS',lx:960,ly:412,m:1},
+ {a:'worker',b:'smtp',d:'M930 463H990',l:'SMTP',lx:960,ly:457,m:1},
+ {a:'svc',b:'files',d:'M930 432H944V457A6 6 0 0 1 944 469V570H930'},
+ {a:'routes',b:'rls',d:'M405 480V572',l:'jede Abfrage: Rolle + Organisation gesetzt',lx:414,ly:526},
+ {a:'rls',b:'tables',d:'M335 604H288',l:'Team',lx:311,ly:597,m:1},
+ {a:'rls',b:'views',d:'M475 604H525',l:'Mieter',lx:500,ly:597,m:1},
+ {a:'worker',b:'outbox',d:'M720 480V572',l:'holt ab',lx:728,ly:526},
+ {a:'backup',b:'pg',d:'M810 626H790'},
+ {a:'gh',b:'ci',d:'M230 756H290',l:'push',lx:260,ly:749,m:1},
+ {a:'ci',b:'ghcr',d:'M540 756H600',l:'Image',lx:570,ly:749,m:1},
+ {a:'ghcr',b:'srv',d:'M800 756H880V680',l:'docker compose pull',lx:888,ly:724}];
+
+/* ---------- Details je Block */
+const D={
+ tenant:['Mieter:in','Meldet Schäden mit Foto, sieht den Status, „Im Haus bekannt“ und die Pinnwand des eigenen Hauses. Kommt per Einladungscode (Brief mit QR-Code) dazu.','Sieht nur die eigene Wohnung. Fremde Meldungen erscheinen nur, wenn die Verwaltung sie veröffentlicht hat, und dann ohne Melder.','apps/web/src/pages/tenant'],
+ team:['Team der Verwaltung','Admin, Verwalter:in oder Hausmeister:in. Bearbeitet Tickets, legt Häuser an, lädt Mieter:innen und Kolleg:innen ein, plant Sammeltermine.','Arbeitet immer im Kontext genau einer Verwaltung. Wer in mehreren Verwaltungen arbeitet, wechselt bewusst, und alle Daten werden neu geladen.','apps/web/src/pages/staff'],
+ op:['Betreiber:in','Sie: lädt neue Hausverwaltungen ein, verlängert die Testphase, sperrt und löscht. Sieht nur Kennzahlen.','Kein Lesezugriff auf Tickets, Mieter:innen oder Fotos. Betreiber-Rechte gibt es nur per Server-Befehl.','apps/web/src/pages/platform · apps/api/src/cli.ts'],
+ trade:['Handwerker (geplant)','Bekommt einen Auftrag per Link: Fotos, Zugangshinweise, Termin. Bestätigt den Termin und meldet „erledigt“ mit Foto zurück, ohne Konto.','Der Link gilt nur für diesen Auftrag, läuft ab und kann widerrufen werden. Mieter-Telefonnummern nur mit Zustimmung.','—'],
+ web:['Web-App','Eine React-App für alle drei Gruppen, als App installierbar (PWA). Der 3D-Zwilling lädt erst, wenn er geöffnet wird.','Keine fremden Skripte, Schriften oder Tracker. Die Content-Security-Policy erlaubt nur eigene Dateien, und API-Antworten werden nie zwischengespeichert.','apps/web · packages/twin · packages/shared'],
+ olk:['Outlook & Kalender (geplant)','Seitenleiste in Outlook: erkennt Mieter:innen am Absender und legt mit einem Klick ein Ticket an. Dazu ein Kalender-Abo mit allen Handwerkerterminen.','Gleiche API, gleiche Sitzung, gleiche Rechte. Der Abo-Link ist ein persönlicher, widerrufbarer Schlüssel.','—'],
+ caddy:['Caddy','Nimmt alle Anfragen aus dem Internet an, holt und erneuert das HTTPS-Zertifikat selbst und leitet an die App weiter.','Erzwingt HTTPS (HSTS) und begrenzt die Upload-Größe. Auf dem Server sind nur die Ports 80 und 443 offen.','deploy/Caddyfile'],
+ gate:['Türsteher (API)','Prüft bei jeder Anfrage: gültige Sitzung (nur der Hash liegt in der DB), CSRF-Token bei Änderungen, Rate-Limits und Eingaben per zod.','Erste Schranke: ohne gültige Sitzung keine Daten. Sperren oder Passwortwechsel beenden Sitzungen sofort.','apps/api/src/server.ts'],
+ routes:['Routen','Die Fachlogik: Tickets, Häuser und Wohnungen, Pinnwand, Team, Onboarding, Betreiber-Konsole.','Jede Datenbankabfrage läuft über withCtx(): eine Transaktion mit gesetzter Rolle, Nutzer und Organisation. Ohne Kontext gibt es keine Daten.','apps/api/src/routes'],
+ sso:['SSO-Anmeldung','Firmen-Login pro Verwaltung über jeden OpenID-Connect-Anbieter.','PKCE, state und nonce. Das Client-Secret ist verschlüsselt. Zuordnung nur über eine bestätigte E-Mail mit freigegebener Domain.','apps/api/src/routes/sso.ts'],
+ integ:['Integrationen (geplant)','Mail-Eingang → Ticket, Kalender-Abo (ICS), Abgleich mit Microsoft 365 / Google, Teams-Benachrichtigungen.','Läuft mit derselben Kontextregel wie die Routen. Eingehende Mails von unbekannten Absendern landen in „Zu prüfen“.','—'],
+ svc:['Dienste','Fotos neu kodieren (WebP, ohne EXIF), Adressen über OpenStreetMap auflösen, Umgebung für den Zwilling laden, nahe Schäden bündeln (Synergie-Radar).','Kein Foto behält GPS- oder Kameradaten. Dateinamen vergibt nur der Server.','apps/api/src/services'],
+ worker:['Mail-Worker','Holt alle 3 Sekunden fällige Mails aus dem Postausgang und versendet sie. Bei Fehlern wiederholt er mit wachsendem Abstand, höchstens 8-mal.','Eigene Datenbankrolle hl_worker: sieht nur den Postausgang, keine Fachdaten. Nach dem Versand werden die Inhalte gelöscht.','apps/api/src/services/mail.ts'],
+ pg:['PostgreSQL','Die eine Quelle der Wahrheit. Migrationen laufen bei jedem Start automatisch.','Die App-Rolle hl_app hat selbst keinerlei Rechte; sie darf nur in eine eingeschränkte Rolle wechseln.','apps/api/migrations'],
+ fn:['Funktionen auth.* / platform.*','Eng begrenzte Türen für Login, Einladungen, Passwort-Reset, SSO und die Betreiber-Kennzahlen.','Nur hier kommt man an Passwort-Hashes und Sitzungen, und auch nur über genau definierte Fragen. Die Betreiber-Funktionen liefern nur Summen.','002_security.sql · 004_platform.sql'],
+ tables:['Tabellen','Häuser, Wohnungen, Tickets, Kommentare, Pinnwand. Jede Zeile trägt ihre org_id.','Fremdschlüssel inklusive org_id: Ein Ticket kann technisch nicht auf das Haus einer anderen Verwaltung zeigen.','001_schema.sql'],
+ rls:['Rollen-Gate + Row-Level-Security','Pro Anfrage: SET LOCAL ROLE hl_tenant, hl_staff oder hl_anon sowie app.org_id und app.user_id. Policies filtern jede Zeile.','Zweite, entscheidende Schranke. Selbst eine fehlerhafte Abfrage in den Routen sieht nur die erlaubten Zeilen. Das prüfen 65 Tests bei jedem Push.','002_security.sql · apps/api/src/db.ts'],
+ views:['Mieter-Sichten','Mieter:innen lesen Tickets nur über diese Sichten: öffentlicher Titel statt Original, kein Melder, keine Wohnung, keine internen Kommentare.','Die Anonymität ist eine Datenbank-Garantie, keine Frage der Oberfläche. Die Mieter-Rolle hat auf die Ticket-Tabellen gar kein Leserecht.','002_security.sql'],
+ outbox:['Postausgang','Mails entstehen in derselben Transaktion wie die Aktion. Schlägt die Aktion fehl, entsteht auch keine Mail, und keine Mail geht verloren.','Benachrichtigungen enthalten nur den Titel, nie Melder:innen. Opt-out im Profil.','004_platform.sql'],
+ files:['Fotos','Liegen auf dem Server-Volume unter org/<org>/tickets/<ticket>/. Später ist ein S3-kompatibler Speicher möglich.','Werden nur nach einer Rechteprüfung über dieselben Policies ausgeliefert, nie über eine öffentliche URL.','apps/api/src/services/storage.ts'],
+ backup:['Backup','Tägliche Datenbanksicherung: 7 Tage, 4 Wochen und 6 Monate.','Für den Echtbetrieb zusätzlich verschlüsselt außerhalb des Servers (restic → Storage Box).','docker-compose.yml · docs/BETRIEB.md'],
+ idp:['Firmen-Login','Microsoft Entra ID, Google Workspace, Keycloak, Zitadel, Okta: alles, was OpenID Connect spricht.','MFA- und Austrittsregeln der Kundin gelten automatisch. Hauslotse sieht nie ein Firmenpasswort.','docs/IDENTITAET.md'],
+ m365:['Microsoft 365 / Google (geplant)','Kalender eintragen und frei/belegt lesen, Termine abgleichen.','Nur delegierte Rechte der einzelnen Person, jederzeit trennbar.','—'],
+ osm:['OpenStreetMap','Nominatim (Adresse → Koordinaten) und Overpass (Gebäude, Straßen, Bäume im Umkreis von 250 m).','Es wird nur die Adresse des Hauses übertragen, nie Personendaten.','apps/api/src/services/osm.ts'],
+ smtp:['E-Mail-Anbieter','Brevo, Mailjet, Amazon SES (Frankfurt) oder ein anderer SMTP-Anbieter in der EU. Auf dem Test-Server fängt Mailpit alles ab.','Vertrag zur Auftragsverarbeitung (AVV), SPF, DKIM und DMARC.','SMTP_URL in .env'],
+ gh:['GitHub','Quellcode, Branches, Pull Requests.','Geheimnisse liegen nie im Repository, nur in der .env auf dem Server.','—'],
+ ci:['GitHub Actions','Bei jedem Push: Typecheck, alle Tests gegen eine echte PostgreSQL, Web-Build, Prüfung der Abhängigkeiten.','Kein Image ohne grüne Tests.','.github/workflows/ci.yml'],
+ ghcr:['Container-Image','Fertiges Image mit API und Web-App. :staging für den Test-Server, :latest für die Produktion, :sha-… zum Festnageln und für Rollbacks.','Läuft ohne Root, mit Healthcheck, nur Produktionsabhängigkeiten.','Dockerfile']};
+
+const LAYERS=[
+ ['Geräte','Oberfläche für Mieter:innen, Team und Betreiber:in, als App installierbar','React 19, Vite, TanStack Query, three.js','apps/web, packages/twin','keine Fremd-Skripte, strikte CSP'],
+ ['Rand','HTTPS, Zertifikate, Kompression','Caddy 2','deploy/Caddyfile','HSTS; nur Ports 80/443 offen'],
+ ['Anwendung','Regeln, Abläufe, Validierung, Mails, SSO','Fastify 5, zod, argon2, sharp, openid-client, nodemailer','apps/api/src','Sitzung, CSRF, Rate-Limits, Eingabeprüfung'],
+ ['Daten','Wahrheit und Mandantentrennung','PostgreSQL 16, Row-Level-Security, Sichten','apps/api/migrations','Rollen ohne Eigenrechte, Policies, Spaltenrechte'],
+ ['Gemeinsame Sprache','Typen und Prüfregeln für beide Seiten','TypeScript, zod','packages/shared','Oberfläche und Server prüfen mit denselben Regeln'],
+ ['Auslieferung','testen, bauen, ausrollen','GitHub Actions, GHCR, docker compose','.github, Dockerfile, docker-compose.yml','kein Image ohne grüne Tests; Rollback per Tag']];
+
+const MECH=[
+ {t:'Eine Anfrage, vom Tippen bis zur Datenbank',w:'Beispiel: Mia öffnet „Meine Meldungen“. Zwei Schranken stehen hintereinander, und die zweite kennt keine Ausnahmen.',s:[
+  ['Tippen','App sendet Anfrage mit Cookie'],['Caddy','HTTPS beendet, weitergeleitet'],['Sitzung','Hash in DB? nicht abgelaufen?',1],['CSRF & zod','nur bei Änderungen bzw. Eingaben',1],['Kontext setzen','SET LOCAL ROLE hl_tenant, org, user'],['Policies','nur Zeilen ihrer Wohnung',1],['Antwort','JSON an die App']]},
+ {t:'Was Nachbarn sehen: anonym veröffentlichen',w:'Ein Schaden betrifft oft das ganze Haus. Nachbarn sollen davon wissen, aber nie, wer ihn gemeldet hat.',s:[
+  ['Meldung','Mia meldet mit Foto'],['Privat','sichtbar nur für Mia und die Verwaltung'],['Veröffentlichen','Verwaltung schreibt neutralen Titel, wählt Fotos'],['Mieter-Sicht','liefert nur öffentliche Felder',1],['Nachbar','sieht Problem und Status, ohne Melder'],['Betrifft mich auch','zählt mit, verrät niemanden']]},
+ {t:'E-Mail ohne Verlust',w:'Die Mail wird mit der Aktion zusammen gespeichert. Ist der Mail-Anbieter kurz weg, wird später zugestellt.',s:[
+  ['Aktion','z. B. Team-Einladung'],['Gleiche Transaktion','Einladung + Mail im Postausgang'],['Worker','holt alle 3 s, sperrt per SKIP LOCKED'],['SMTP','Versand über den EU-Anbieter'],['Erfolg','Inhalt gelöscht, nur der Vermerk bleibt'],['Fehler','erneut nach 1, 2, 4 … Minuten, max. 8-mal']]},
+ {t:'Firmen-Login (SSO)',w:'Das Passwort bleibt bei Microsoft, Google & Co., MFA gilt dort. Hauslotse bekommt nur eine geprüfte Bestätigung, wer sich angemeldet hat.',s:[
+  ['E-Mail eingeben','Domain → Verwaltung X'],['Weiterleitung','PKCE, state, nonce im signierten Cookie'],['Anbieter','Login + MFA beim Firmenkonto'],['Rückkehr','Code gegen Token tauschen'],['Token prüfen','Signatur, Aussteller, nonce',1],['Zuordnen','bekannte ID oder bestätigte E-Mail + Domain',1],['Sitzung','nur in Verwaltung X']]},
+ {t:'Eine neue Hausverwaltung an Bord',w:'Ohne dass Sie Passwörter verschicken oder Daten für die Kundin anlegen müssen.',s:[
+  ['Einladen','Betreiber-Konsole: Name + E-Mail'],['Einmal-Link','nur der Hash wird gespeichert, 14 Tage gültig',1],['Einrichten','Konto + Verwaltung, 30 Tage Testphase'],['Import','Adressliste einfügen'],['OpenStreetMap','Koordinaten + 3D-Umgebung'],['Briefe','Wohnungen + QR-Einladungen'],['Mieter:innen','scannen, melden']]},
+ {t:'Vom Code auf den Server',w:'Jeder Push wird geprüft und als Image gebaut. Der Server holt nur fertige, getestete Images.',s:[
+  ['git push','Branch oder main'],['Tests','Typecheck + 65 Tests gegen Postgres',1],['Image','nach ghcr.io (:staging / :latest)'],['Server','docker compose pull'],['Start','Migrationen laufen automatisch'],['Rollback','älteren :sha-Tag eintragen']]}];
+
+const IDEAS=[
+ {t:'Mail-Eingang wird Ticket',v:5,e:3,who:'Verwaltung, Mieter:innen ohne App',how:'Eigene Adresse wie schaden@ihre-verwaltung.de, z. B. als Weiterleitung. Der Mail-Anbieter liefert eingehende Mails per Webhook, oder Hauslotse liest ein Sammelpostfach über Microsoft Graph oder IMAP. Der Absender wird erkannt, Fotos landen ohne EXIF am Ticket. Antworten aus Hauslotse gehen als Mail raus, Rückantworten werden zu Kommentaren.',val:'Wer weiter mailt, landet trotzdem im System. Das Postfach wird leer statt voll.'},
+ {t:'Outlook-Add-in „Hauslotse“',v:5,e:3,who:'Verwaltungsteam',how:'Office-Add-in (Seitenleiste) für Outlook Desktop, Web, Mac und Handy. Die IT verteilt es zentral über Microsoft 365, die Anmeldung läuft per SSO. Funktionen: Absender erkennen, Ticket anlegen, Mail oder Anhang (Angebot, Rechnung) an ein Ticket hängen, Handwerker beauftragen, Antwort mit Ticket-Link.',val:'Die Verwaltung muss Outlook nie verlassen. Der stärkste Verkaufsmoment in jeder Demo.'},
+ {t:'Handwerker-Auftrag per Link mit Terminbestätigung',v:5,e:3,who:'Handwerker, Hausmeister:innen',how:'Auftragsmail mit Link: Fotos, Ort, Zugang, Ansprechperson. Buttons „Termin passt“, „Gegenvorschlag“, „Erledigt“ (mit Foto). Jede Antwort ändert den Ticket-Status, und die Mieter:innen werden automatisch informiert.',val:'Kein Hinterhertelefonieren mehr. Der Status stimmt, ohne dass jemand tippt.'},
+ {t:'Kalender-Abo: wer kommt wann wohin',v:4,e:1,who:'Team, Hausmeister:innen, Handwerker',how:'Persönlicher ICS-Link pro Person, filterbar nach Häusern oder Gewerk. Funktioniert in Outlook, Google und Apple ohne App-Freigabe. Enthält Handwerkertermine, Sammeltermine, Begehungen und Wartungen, jeweils mit Adresse, Wohnungen und Link zum Ticket.',val:'Der Wochenplan steht dort, wo ohnehin alle hinschauen. In wenigen Tagen gebaut.'},
+ {t:'Termin-Einladungen an Mieter:innen',v:4,e:1,who:'Mieter:innen',how:'Wird ein Termin gesetzt, bekommt die betroffene Person eine Mail mit Kalendereintrag (.ics). Bei Verschiebung wird derselbe Eintrag aktualisiert. Erinnerung am Vortag mit „Ich bin da / Bitte verschieben“.',val:'Weniger verschlossene Türen und weniger Leerfahrten, also direkt gesparte Handwerkerkosten.'},
+ {t:'Terminfindung mit den Betroffenen',v:4,e:3,who:'Mieter:innen, Handwerker',how:'Der Handwerker schlägt Zeitfenster vor, die Betroffenen tippen in der App an, was passt. Hauslotse wählt das Fenster mit den meisten Zusagen und trägt es überall ein. Passt perfekt zu den Sammelterminen.',val:'Sammeltermine werden wirklich planbar, statt nur angekündigt.'},
+ {t:'Tagesplan & Route für Hausmeister:innen',v:4,e:3,who:'Hausmeister:innen',how:'Neue Ansicht „Heute“: Karte und Zeitleiste aller Termine und Begehungen, sortiert als Route. Mit Kalender-Abo und Druckversion.',val:'Weniger Fahrzeit; die Synergie wird im Alltag sichtbar.'},
+ {t:'Notfälle im Teams-Kanal',v:3,e:1,who:'Verwaltungsteam',how:'Webhook in einen Teams-Kanal (oder Slack): Notfall-Tickets erscheinen als Karte mit „Übernehmen“. Später als vollständige Teams-App.',val:'Notfälle erreichen sofort die richtigen Leute, auch außerhalb des Portals.'},
+ {t:'Zwei-Wege-Abgleich mit Microsoft 365 / Google',v:3,e:5,who:'Verwaltungsteam',how:'Per Microsoft Graph bzw. Google Calendar API: Termine in den persönlichen Kalender schreiben, frei/belegt lesen und bei der Terminfindung berücksichtigen. Nur mit delegierten Rechten.',val:'Komfort-Stufe für größere Verwaltungen. Erst nach dem Kalender-Abo sinnvoll.'}];
+
+/* ---------- Schaltbild zeichnen */
+const sv=document.getElementById('sch');
+const byId=Object.fromEntries(B.map(b=>[b.id,b]));
+const blk=b=>{
+ const cls='bx'+(b.plan?' plg':'');
+ const fill=b.g?'var(--accsoft)':b.c?'transparent':'var(--box)';
+ const stroke=b.plan?'var(--plan)':b.g?'var(--acc)':'var(--line)';
+ const dash=b.plan?' stroke-dasharray="6 4"':'';
+ let tx='';
+ if(b.c) tx=`<text x="${b.x+14}" y="${b.y+20}" font-size="13" font-weight="700" fill="var(--ink)">${esc(b.t)}</text>`;
+ else if(b.row) tx=`<text x="${b.x+12}" y="${b.y+b.h/2+4.5}" font-size="13"><tspan font-weight="700" fill="${b.g?'var(--acc)':'var(--ink)'}">${esc(b.t)}</tspan><tspan dx="8" fill="var(--ink2)" font-size="11.5">${esc(b.s)}</tspan></text>`;
+ else if(b.wrap){const parts=b.s.split(' · ');tx=`<text x="${b.x+14}" y="${b.y+26}" font-size="14" font-weight="700" fill="var(--ink)">${esc(b.t)}</text>`+parts.map((p,i)=>`<text x="${b.x+14+(i%2)*150}" y="${b.y+52+Math.floor(i/2)*22}" font-size="12" fill="var(--ink2)">· ${esc(p)}</text>`).join('');}
+ else {const cx=b.x+b.w/2,tall=b.h>=60;tx=`<text x="${cx}" y="${b.y+(tall?b.h/2-4:19)}" text-anchor="middle" font-size="13" font-weight="700" fill="${b.g?'var(--acc)':'var(--ink)'}">${esc(b.t)}</text><text x="${cx}" y="${b.y+(tall?b.h/2+13:36)}" text-anchor="middle" font-size="11.5" fill="var(--ink2)">${esc(b.s)}</text>`;}
+ return `<g class="${cls}" data-id="${b.id}" tabindex="0" role="button" aria-label="${esc(b.t)}"><rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.c?14:10}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/>${tx}</g>`;
+};
+const draw=()=>{
+ let h=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink3)"/></marker><marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker><marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--plan)"/></marker></defs>`;
+ h+=zones.map(z=>`<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="14" fill="var(${z.f})"/><text x="${z.x+z.w-14}" y="${z.y+19}" text-anchor="end" font-size="12" font-weight="600" fill="var(--ink3)">${esc(z.t)}</text>`).join('');
+ h+=`<rect x="28" y="200" width="924" height="480" rx="16" fill="none" stroke="var(--ink3)" stroke-width="1.2" stroke-dasharray="3 5"/><text x="944" y="674" text-anchor="end" font-size="12" font-weight="600" fill="var(--ink2)">ein Server · docker compose</text>`;
+ h+=B.filter(b=>b.c).map(blk).join('');
+ h+=E.map((e,i)=>`<path class="e${e.p?' pl':''}" data-i="${i}" d="${e.d}" marker-end="url(#${e.p?'ahp':'ah'})"/>`).join('');
+ h+=B.filter(b=>!b.c).map(blk).join('');
+ h+=E.map((e,i)=>e.l?`<text class="el${e.p?' pl':''}" data-i="${i}" x="${e.lx}" y="${e.ly}" ${e.m?'text-anchor="middle"':''}>${esc(e.l)}</text>`:'').join('');
+ sv.innerHTML=h;
+};
+draw();
+
+const panel=document.getElementById('panel');
+const select=id=>{
+ const d=D[id];if(!d)return;
+ sv.querySelectorAll('.bx').forEach(g=>g.classList.toggle('sel',g.dataset.id===id));
+ E.forEach((e,i)=>{const on=e.a===id||e.b===id||(id==='pg'&&['rls','fn','tables','views','outbox'].includes(e.b))||(e.b==='srv'&&id==='ghcr');
+  sv.querySelectorAll(`[data-i="${i}"]`).forEach(n=>{n.classList.toggle('on',on);if(n.tagName==='path')n.setAttribute('marker-end',`url(#${on?'aho':e.p?'ahp':'ah'})`)});});
+ const b=byId[id];
+ panel.innerHTML=`${b.plan?'<span class="chip p">geplant</span>':b.g?'<span class="chip">Sicherheits-Schranke</span>':''}<h3>${esc(d[0])}</h3><p>${esc(d[1])}</p><div class="k">Schutz</div><p>${esc(d[2])}</p><div class="k">Im Code</div><p><code>${esc(d[3])}</code></p>`;
+};
+sv.addEventListener('click',ev=>{const g=ev.target.closest('.bx');if(g)select(g.dataset.id)});
+sv.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.closest('.bx')){ev.preventDefault();select(ev.target.closest('.bx').dataset.id)}});
+select('rls');
+document.getElementById('showplan').addEventListener('change',ev=>sv.classList.toggle('noplan',!ev.target.checked));
+
+/* ---------- Schichten, Mechanismen, Ideen */
+document.getElementById('layers').innerHTML=LAYERS.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><code>${esc(r[3])}</code></td><td>${esc(r[4])}</td></tr>`).join('');
+document.getElementById('mechs').innerHTML=MECH.map(m=>`<article class="mech"><h3>${esc(m.t)}</h3><p class="why">${esc(m.w)}</p><ol class="chain">${m.s.map(s=>`<li class="${s[2]?'g':''}"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></li>`).join('')}</ol></article>`).join('');
+const EF=['','klein (Tage)','überschaubar','mittel (Wochen)','größer','groß'];
+document.getElementById('ideas').innerHTML=IDEAS.map((x,i)=>`<article class="idea"><div class="row"><span class="n">#${i+1}</span><span style="color:var(--ink3);font-size:13px">für ${esc(x.who)}</span></div><h3>${esc(x.t)}</h3>
+<div class="meters"><span>Nutzen</span><div class="m"><i style="width:${x.v*20}%"></i></div><span>${x.v}/5</span><span>Aufwand</span><div class="m ef"><i style="width:${x.e*20}%"></i></div><span>${esc(EF[x.e])}</span></div>
+<dl><dt>So geht's</dt><dd>${esc(x.how)}</dd><dt>Warum es zählt</dt><dd>${esc(x.val)}</dd></dl></article>`).join('');
+
+/* ---------- Kalender-Entwurf */
+const days=['Mo 11.','Di 12.','Mi 13.','Do 14.','Fr 15.'],hours=[8,9,10,11,12,13,14,15];
+const EV=[
+ {d:0,s:8,e:10,c:'#f6c9b8',t:'Wärme & Co. KG',x:'Lindenweg · WE 03'},
+ {d:1,s:9,e:12,c:'#cfe0f5',t:'Sanitär-Sammeltermin',x:'Hauptstraße · WE 02, 04, 05'},
+ {d:2,s:13,e:14,c:'#e6dcf7',t:'Elektro Petersen',x:'Mühlenweg · Keller'},
+ {d:3,s:8,e:9,c:'#efe6c6',t:'Begehung',x:'Hannes · 3 Häuser'},
+ {d:3,s:10,e:12,c:'#f6c9b8',t:'Heizung Sammeltermin',x:'Hauptstraße · 3 Wohnungen'},
+ {d:4,s:14,e:15,c:'#cfe0f5',t:'Dachrinne',x:'Lindenweg'}];
+const cal=document.getElementById('cal');
+let ch='<div class="h"></div>'+days.map(d=>`<div class="h">${d}</div>`).join('');
+hours.forEach(hh=>{ch+=`<div class="t">${hh}:00</div>`;days.forEach((_,di)=>{const ev=EV.filter(e=>e.d===di&&e.s===hh).map(e=>`<div class="ev" style="top:2px;height:${(e.e-e.s)*38-4}px;background:${e.c}"><b>${esc(e.t)}</b>${esc(e.x)}</div>`).join('');ch+=`<div class="c">${ev}</div>`;});});
+cal.innerHTML=ch;
+}
+</script>
+</body>
+</html>

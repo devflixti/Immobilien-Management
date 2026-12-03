@@ -139,7 +139,7 @@ Vor dem Echtbetrieb arbeiten Sie die Checklisten in [docs/BETRIEB.md](docs/BETRI
 | `packages/shared` | gemeinsame Typen, Validierung, Kategorien und Status |
 | `packages/twin` | digitaler Zwilling (three.js), entstanden aus dem Artefakt „Haus Hauptstraße“ |
 
-Mehr dazu in **[docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)**.
+Mehr dazu in **[docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)**. Als klickbares Blockschaltbild mit Schichten, Abläufen und den geplanten Outlook-/Kalender-Integrationen: **[docs/architektur.html](docs/architektur.html)** (im Browser öffnen).
 
 ## Lizenzhinweise
 

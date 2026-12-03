@@ -95,6 +95,18 @@ Darauf baut v0.1 auf: Mieter melden Schäden mit Foto, die Verwaltung bearbeitet
 | 2.17 | Interne Anhänge (Angebote, Rechnungen als PDF), Antwortbausteine | Alles an einem Ort, schneller antworten | S |
 | 2.18 | Eigene Nominatim/Overpass-Instanz oder Kontingent-Puffer | OSM-Nutzungsregeln bei vielen Häusern | M |
 
+## Integrationen – Postfach & Kalender 💡 (größter Hebel)
+
+Hauslotse dorthin bringen, wo Verwaltungen ohnehin arbeiten. Entwürfe, Begründung und Sicherheitsregeln: **[docs/architektur.html](docs/architektur.html)** (Abschnitt „Outlook, Kalender & Co.“).
+
+| Stufe | Bausteine | Größenordnung |
+|---|---|---|
+| **1 · Termine überall** | Kalender-Abo (ICS) pro Person, geheim und widerrufbar · Termin-Einladungen (.ics) an Mieter:innen mit „passt / bitte verschieben“ · Handwerker-Auftrag per Link mit Terminbestätigung und „erledigt“-Foto | 2–3 Wochen |
+| **2 · Postfach wird Eingang** | schaden@verwaltung.de → Ticket (Absender-Erkennung, unbekannte Absender in „Zu prüfen“) · Antworten per Mail landen als Kommentar · Notfälle als Karte im Teams-Kanal | 3–4 Wochen |
+| **3 · Hauslotse in Outlook** | Outlook-Add-in (Seitenleiste: Absender erkennen, Ticket anlegen, Mail/Anhang anhängen) · Terminfindung mit Mieter:innen · Zwei-Wege-Abgleich mit Microsoft 365 / Google (nur delegierte Rechte) | 4–6 Wochen |
+
+Die Zeitangaben sind grobe Schätzungen.
+
 ## Phase 3 – „Aha“-Features 💡 (Unterschied zur Konkurrenz)
 
 - 💡 **Handwerker-Portal per Magic-Link**: Der Handwerker sieht nur seine Aufträge mit Fotos, Zugangshinweisen und Erreichbarkeit und meldet „erledigt“ mit Foto zurück. Er braucht keinen Account.
