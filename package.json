@@ -1,0 +1,16 @@
+{
+  "name": "hauslotse",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Hauslotse – Mieter-Ticketing, Pinnwand und digitaler Zwilling für Hausverwaltungen",
+  "packageManager": "pnpm@10.9.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter ./apps/* dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @hauslotse/api db:migrate",
+    "db:seed": "pnpm --filter @hauslotse/api db:seed"
+  }
+}
