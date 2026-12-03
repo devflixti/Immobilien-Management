@@ -1,0 +1,60 @@
+# Hauslotse auf dem eigenen Rechner ausprobieren – ohne Node, pnpm oder PostgreSQL zu installieren.
+#
+# Bequem per Doppelklick:  "Hauslotse starten (Windows).bat" bzw. "Hauslotse starten (Mac).command"
+# Oder von Hand:           docker compose -f docker-compose.lokal.yml up -d --build
+#
+#   Portal:        http://localhost:8088   (Demo-Konten siehe README, Passwort: Demo-Passwort-2026)
+#   Test-Postfach: http://localhost:8025   (alle E-Mails und SMS landen hier, nichts geht nach draußen)
+#
+# Nur für den lokalen Rechner gedacht: feste Passwörter, alle Ports nur auf 127.0.0.1.
+# Für einen Server gilt docker-compose.yml (siehe docs/BETRIEB.md).
+
+name: hauslotse-lokal
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hauslotse
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: lokal-postgres-passwort
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hauslotse"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  app:
+    image: hauslotse:lokal
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # "development": Anmeldung funktioniert auch ohne HTTPS in jedem Browser (auch Safari)
+      NODE_ENV: development
+      PUBLIC_URL: http://localhost:8088
+      DATABASE_URL: postgres://hl_app:lokal-app-passwort@db:5432/hauslotse
+      DATABASE_OWNER_URL: postgres://postgres:lokal-postgres-passwort@db:5432/hauslotse
+      DATABASE_APP_PASSWORD: lokal-app-passwort
+      APP_SECRET: lokal-nur-zum-ausprobieren-nicht-fuer-server-geeignet
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM: Hauslotse <no-reply@localhost>
+      SMS_URL: "mail:"
+    # Migrationen, Demo-Daten (nur beim allerersten Start, danach bleibt alles erhalten), dann der Server
+    command: ["sh", "-c", "node --import tsx src/migrate.ts && node --import tsx src/seed.ts && exec node --import tsx src/index.ts"]
+    volumes:
+      - storage:/data/storage
+    ports:
+      - "127.0.0.1:8088:3000"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  db:
+  storage:

@@ -54,7 +54,21 @@ Die **Datenbank selbst** (PostgreSQL Row-Level-Security) verhindert, dass Daten 
 
 ---
 
-## Schnellstart (lokal)
+## Ausprobieren per Doppelklick (ohne Terminal)
+
+Einzige Voraussetzung ist **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (einmal installieren und starten).
+
+| System | Datei im Repo doppelklicken |
+|---|---|
+| Windows | **`Hauslotse starten (Windows).bat`** |
+| macOS | **`Hauslotse starten (Mac).command`** (beim ersten Mal: Rechtsklick → *Öffnen*) |
+| Linux | `./"Hauslotse starten (Mac).command"` im Terminal |
+
+Das Skript startet Docker Desktop bei Bedarf, baut Hauslotse, legt Datenbank und Demo-Daten an und öffnet **http://localhost:8088** im Browser. Beim allerersten Mal dauert das einige Minuten, danach Sekunden. Alle E-Mails und SMS landen im Test-Postfach unter **http://localhost:8025**, nichts geht nach draußen. Demo-Konten stehen in der Tabelle unten, das Passwort ist `Demo-Passwort-2026`.
+
+Zum Beenden im Fenster des Skripts eine Taste bzw. Enter drücken. Die Daten bleiben erhalten. Wer frische Demo-Daten möchte, löscht in Docker Desktop unter *Volumes* die Einträge `hauslotse-lokal_*` und startet neu.
+
+## Schnellstart für Entwicklung (lokal)
 
 Voraussetzungen: Node.js 22, pnpm 10 und PostgreSQL 16 auf `localhost:5432` mit Superuser `postgres`.
 
@@ -78,7 +92,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Danach **http://localhost:5173** öffnen. Für alle Demo-Konten gilt das Passwort `Demo-Passwort-2026`:
+Danach **http://localhost:5173** öffnen (bzw. **http://localhost:8088** beim Start per Doppelklick). Für alle Demo-Konten gilt das Passwort `Demo-Passwort-2026`:
 
 | Rolle | E-Mail |
 |---|---|
