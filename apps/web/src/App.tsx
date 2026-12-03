@@ -24,12 +24,13 @@ import { ImportPage } from './pages/staff/Import';
 import { SettingsPage } from './pages/staff/Settings';
 import { ForgotPage, OnboardingPage, ResetPage, TeamInvitePage } from './pages/common/Account';
 import { PlatformConsole } from './pages/platform/Console';
+import { ApptLinkPage, StaffCalendarPage, TenantAppointmentsPage, useMyAppointments } from './pages/common/Appointments';
 
 // three.js nur laden, wenn der Zwilling geöffnet wird
 const HousePage = lazy(() => import('./pages/common/House'));
 
 /** Einmal-Links aus E-Mails – funktionieren angemeldet wie abgemeldet */
-const LINK_PAGES = /^\/(reset|team|onboarding)\/[^/]+$/;
+const LINK_PAGES = /^\/(reset|team|onboarding|termin)\/[^/]+$/;
 
 export function App() {
   const { me, session, loading, staff, operatorOnly } = useAuth();
@@ -41,6 +42,7 @@ export function App() {
         <Route path="/reset/:token" element={<ResetPage />} />
         <Route path="/team/:token" element={<TeamInvitePage />} />
         <Route path="/onboarding/:token" element={<OnboardingPage />} />
+        <Route path="/termin/:token" element={<ApptLinkPage />} />
       </Routes>
     );
   }
@@ -78,6 +80,7 @@ export function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/tickets" element={<Inbox />} />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
+          <Route path="/calendar" element={<StaffCalendarPage />} />
           <Route path="/buildings" element={<BuildingsPage />} />
           <Route path="/buildings/:id" element={<BuildingDetail />} />
           <Route path="/house/:id" element={house} />
@@ -102,6 +105,7 @@ export function App() {
         <Route path="/report" element={<ReportWizard />} />
         <Route path="/tickets" element={<TenantTickets />} />
         <Route path="/tickets/:id" element={<TicketDetailPage />} />
+        <Route path="/termine" element={<TenantAppointmentsPage />} />
         <Route path="/board" element={<BoardPage />} />
         <Route path="/board/:id" element={<BoardPostPage />} />
         <Route path="/house/:id" element={house} />
@@ -179,6 +183,7 @@ function StaffShell({ children }: { children: ReactNode }) {
   const items: Array<{ to: string; icon: string; label: string; badge?: number; show?: boolean }> = [
     { to: '/', icon: '◎', label: 'Cockpit' },
     { to: '/tickets', icon: '🎫', label: 'Tickets', badge: dash?.counts.new },
+    { to: '/calendar', icon: '📅', label: 'Kalender' },
     { to: '/buildings', icon: '🏢', label: 'Häuser' },
     { to: '/board', icon: '📌', label: 'Pinnwand' },
     { to: '/people', icon: '👥', label: 'Personen' },
@@ -222,6 +227,7 @@ function StaffShell({ children }: { children: ReactNode }) {
         <nav className="tabbar tabbar--staff" aria-label="Navigation">
           <Tab to="/" icon="◎" label="Cockpit" end />
           <Tab to="/tickets" icon="🎫" label="Tickets" dot={!!dash?.counts.new} />
+          <Tab to="/calendar" icon="📅" label="Kalender" />
           <Tab to="/buildings" icon="🏢" label="Häuser" />
           <Tab to="/board" icon="📌" label="Pinnwand" />
           <Tab to="/settings" icon="⚙︎" label="Mehr" />
@@ -309,6 +315,8 @@ function TenantShell({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const { data = [] } = useNotifications();
   const unread = data.filter((n) => !n.read).length;
+  const appts = useMyAppointments();
+  const waiting = (appts.data ?? []).some((a) => a.status === 'planned' && a.needsConfirmation && a.myResponse === 'pending' && new Date(a.endsAt) > new Date());
   const hideTabs = loc.pathname === '/report';
   return (
     <div className="shell">
@@ -318,6 +326,7 @@ function TenantShell({ children }: { children: ReactNode }) {
           <div>Hauslotse<small>{me!.organization.name}</small></div>
         </Link>
         <Bell />
+        <Link to="/profile" aria-label="Profil" style={{ marginLeft: 6 }}><Avatar name={me!.user.name} size={36} /></Link>
       </header>
       <main>{children}</main>
       {!hideTabs && (
@@ -325,8 +334,8 @@ function TenantShell({ children }: { children: ReactNode }) {
           <Tab to="/" icon="⌂" label="Start" end />
           <Tab to="/tickets" icon="🎫" label="Meldungen" dot={unread > 0} />
           <Tab to="/report" icon="+" label="Melden" primary />
+          <Tab to="/termine" icon="📅" label="Termine" dot={waiting} />
           <Tab to="/board" icon="📌" label="Pinnwand" />
-          <Tab to="/profile" icon="☺" label="Profil" />
         </nav>
       )}
     </div>

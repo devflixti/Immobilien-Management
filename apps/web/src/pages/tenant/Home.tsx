@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { relTime } from '../../lib/format';
 import { Empty, StatusBadge } from '../../ui';
 import { PostCard } from '../common/Board';
+import { NextAppointment } from '../common/Appointments';
 
 function greeting() {
   const h = new Date().getHours();
@@ -32,6 +33,8 @@ export function TenantHome() {
         {first && <div className="muted" style={{ marginTop: 6 }}>{me!.tenancies.map((t) => `${t.unitLabel} · ${t.buildingName}`).join(' | ')}</div>}
         <Link to="/report" className="btn btn--accent btn--lg">📸 Schaden melden</Link>
       </section>
+
+      <NextAppointment />
 
       {bundles.length > 0 && (
         <section className="stack">

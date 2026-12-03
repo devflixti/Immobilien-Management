@@ -18,7 +18,8 @@ import {
 } from '@hauslotse/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { dateTime, fromLocalInput, relTime, toLocalInput } from '../../lib/format';
+import { dateTime, relTime } from '../../lib/format';
+import { StaffTicketAppointments, TenantTicketAppointments } from './Appointments';
 import { ErrorBox, Field, Lightbox, Loading, Modal, PhotoPicker, PriorityBadge, Seg, StatusBadge, useToast, type PickedPhoto } from '../../ui';
 
 const EVENT_LABEL: Record<string, string> = {
@@ -30,6 +31,10 @@ const EVENT_LABEL: Record<string, string> = {
   published: 'Für alle Mieter sichtbar gemacht',
   unpublished: 'Nicht mehr öffentlich',
   photos_added: 'Fotos hinzugefügt',
+  appointment: 'Termin geplant',
+  appointment_changed: 'Termin geändert',
+  appointment_cancelled: 'Termin abgesagt',
+  appointment_response: 'Antwort auf Termin',
 };
 
 export function TicketDetailPage() {
@@ -176,9 +181,10 @@ function TenantTicket({ t }: { t: TicketDetailDTO }) {
             ))}
           </div>
         )}
-        {t.scheduledAt && (
-          <div className="banner banner--ok"><span className="banner__icon">📅</span><div><b>Termin: {dateTime(t.scheduledAt)}</b><div className="subtle">{t.isMine ? 'Bitte sorgen Sie dafür, dass die Wohnung zugänglich ist.' : 'Handwerker ist beauftragt.'}</div></div></div>
+        {t.scheduledAt && !t.isMine && (
+          <div className="banner banner--ok"><span className="banner__icon">📅</span><div><b>Handwerkertermin: {dateTime(t.scheduledAt)}</b><div className="subtle">Die Hausverwaltung hat einen Handwerker beauftragt.</div></div></div>
         )}
+        {t.isMine && <TenantTicketAppointments ticketId={t.id} />}
         {t.description && <p style={{ whiteSpace: 'pre-wrap' }}>{t.description}</p>}
         {t.isMine && (t.accessPermission || t.availability) && (
           <div className="subtle">{t.accessPermission ? '🔑 Zutritt in Abwesenheit erlaubt' : ''}{t.availability ? ` · Erreichbar: ${t.availability}` : ''}</div>
@@ -310,6 +316,7 @@ function StaffTicket({ t }: { t: TicketDetailDTO }) {
         </div>
 
         <aside className="stack" style={{ ['--gap' as string]: '14px', position: 'sticky', top: 16 }}>
+          <StaffTicketAppointments t={t} />
           <div className="card stack">
             <Field label="Status">{(id) => (
               <select id={id} className="select" value={t.status} onChange={(e) => patch.mutate({ status: e.target.value })}>
@@ -338,9 +345,6 @@ function StaffTicket({ t }: { t: TicketDetailDTO }) {
               </select>
             )}</Field>
             <Field label="Handwerker / Firma">{(id) => <input id={id} className="input" value={contractor} onChange={(e) => setContractor(e.target.value)} onBlur={() => contractor !== (t.contractor ?? '') && patch.mutate({ contractor: contractor || null })} placeholder="z. B. Sanitär Müller" />}</Field>
-            <Field label="Termin" hint="Melder und Betroffene werden benachrichtigt">{(id) => (
-              <input id={id} className="input" type="datetime-local" defaultValue={toLocalInput(t.scheduledAt)} onBlur={(e) => { const v = fromLocalInput(e.target.value); if (v !== t.scheduledAt) patch.mutate({ scheduledAt: v, ...(v && ['new', 'acknowledged'].includes(t.status) ? { status: 'scheduled' } : {}) }); }} />
-            )}</Field>
             <div className="row">
               <Field label="Fällig bis">{(id) => <input id={id} className="input" type="date" defaultValue={t.dueDate ?? ''} onBlur={(e) => (e.target.value || null) !== t.dueDate && patch.mutate({ dueDate: e.target.value || null })} />}</Field>
               <Field label="Kosten (€)">{(id) => <input id={id} className="input" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} onBlur={() => { const v = cost ? Number(cost.replace(',', '.')) : null; if (v !== (t.costEstimate ?? null) && (v === null || Number.isFinite(v))) patch.mutate({ costEstimate: v }); }} />}</Field>

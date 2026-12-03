@@ -25,6 +25,12 @@ const ACTION_LABEL: Record<string, string> = {
   'data.exported': 'Datenexport (DSGVO)',
   'org.setup': 'Einrichtung',
   'org.onboarded': 'Verwaltung eingerichtet',
+  'org.sms_enabled': 'SMS für Termine eingeschaltet',
+  'org.sms_disabled': 'SMS für Termine ausgeschaltet',
+  'user.sms_verified': 'SMS-Nummer bestätigt',
+  'appointment.created': 'Termin geplant',
+  'appointment.updated': 'Termin geändert',
+  'appointment.cancelled': 'Termin abgesagt',
   'staff_invite.created': 'Team-Einladung verschickt',
   'staff_invite.redeemed': 'Team-Einladung angenommen',
   'sso.provisioned': 'Konto per SSO angelegt',
@@ -71,6 +77,7 @@ export function SettingsPage() {
           </ul>
         </div>
       </div>
+      {me!.role !== 'caretaker' && <SmsCard />}
       {isAdmin && <SsoCard />}
       {isAdmin && (
         <div className="card" style={{ marginTop: 18 }}>
@@ -186,6 +193,39 @@ function SsoCard() {
         }}>Verbindung testen</button>
         {c.configured && <button className="btn btn--ghost" onClick={() => window.confirm('Firmenanmeldung entfernen? Verknüpfte Konten können sich danach nur noch mit Passwort anmelden.') && remove.mutate()}>Entfernen</button>}
       </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ SMS für Termine
+function SmsCard() {
+  const { me, refresh } = useAuth();
+  const toast = useToast();
+  const isAdmin = me!.role === 'admin';
+  const usage = useQuery({ queryKey: ['sms-usage'], queryFn: () => api.get<{ available: boolean; thisMonth: number; lastMonth: number; pending: number }>('/api/organization/sms-usage') });
+  const on = me!.organization.smsEnabled;
+  const toggle = useMutation({
+    mutationFn: (v: boolean) => api.patch('/api/organization', { smsEnabled: v }),
+    onSuccess: async (_d, v) => { await refresh(); toast(v ? 'Mieter:innen können jetzt SMS wählen' : 'SMS ausgeschaltet – Termine gehen wieder per E-Mail'); },
+    onError: (e) => toast((e as Error).message, 'error'),
+  });
+  const u = usage.data;
+  const euro = (n: number) => (n * 0.08).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  return (
+    <div className="card stack" style={{ marginTop: 18 }}>
+      <div className="card__head"><h3>SMS für Termine</h3>{on ? <span className="badge badge--done">eingeschaltet</span> : <span className="badge">aus</span>}</div>
+      <p className="subtle">Mieter:innen können wählen, ob sie Terminanfragen, Änderungen und Erinnerungen per E-Mail, per SMS oder nur im Portal bekommen. SMS kosten pro Nachricht (ca. 7–8 Cent in Deutschland) und erreichen auch Menschen, die selten Mails lesen. Die Nummer wird per Code bestätigt; Sie sehen nur, welchen Weg jemand gewählt hat.</p>
+      {u && !u.available && <div className="banner banner--warn"><span className="banner__icon">ℹ️</span><div>Auf diesem Server ist noch kein SMS-Anbieter eingerichtet (SMS_URL, siehe docs/BETRIEB.md).</div></div>}
+      {u && (
+        <div className="row row--wrap" style={{ gap: 18 }}>
+          <div><div className="kpi__label">Dieser Monat</div><b style={{ fontSize: 20 }}>{u.thisMonth} SMS</b> <span className="subtle">≈ {euro(u.thisMonth)}</span></div>
+          <div><div className="kpi__label">Letzter Monat</div><b style={{ fontSize: 20 }}>{u.lastMonth} SMS</b> <span className="subtle">≈ {euro(u.lastMonth)}</span></div>
+          {u.pending > 0 && <div><div className="kpi__label">In Warteschlange</div><b style={{ fontSize: 20 }}>{u.pending}</b></div>}
+        </div>
+      )}
+      {isAdmin ? (
+        <div><button className={`btn ${on ? '' : 'btn--primary'}`} disabled={toggle.isPending || (!on && !u?.available)} onClick={() => toggle.mutate(!on)}>{on ? 'SMS ausschalten' : 'SMS anbieten'}</button></div>
+      ) : <p className="subtle">Ein- und ausschalten kann die Administration.</p>}
     </div>
   );
 }

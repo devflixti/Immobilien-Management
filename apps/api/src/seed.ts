@@ -48,6 +48,14 @@ async function demoPhoto(kind: 'stain' | 'pipe' | 'lamp' | 'tile' | 'radiator', 
   return sharp(Buffer.from(svg)).jpeg({ quality: 82 }).toBuffer();
 }
 
+/** Werktag in n Tagen (Wochenende → Montag) zur vollen Stunde */
+function workday(days: number, hour: number) {
+  const d = new Date(Date.now() + days * 86400_000);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  d.setHours(hour, 0, 0, 0);
+  return d;
+}
+
 /** Termin um 10:00 Uhr in n Tagen */
 function atTen(days: number) {
   const d = new Date(Date.now() + days * 86400_000);
@@ -223,6 +231,35 @@ export async function seed({ reset = false, log = console.log } = {}) {
       }
       await tx`insert into notifications (org_id, user_id, kind, title, body, link)
         values (${orgId}, ${mia}, 'comment', 'Antwort der Hausverwaltung', 'Wasserhahn im Bad tropft', ${'/tickets/' + ticketIds[0]})`;
+
+      // ---------------------------------------------------------- Termine (Kalender + Mieter-Termine)
+      type A = { ticket?: number; b: { id: string }; title: string; contractor?: string; note?: string; d: number; from: number; to: number; ask: boolean; by: string;
+        who: Array<[string, string, 'pending' | 'accepted' | 'declined', string?]> };
+      const appts: A[] = [
+        { ticket: 0, b: haupt, title: 'Sanitär: Wasserhahn reparieren', contractor: 'Sanitär Brandt', note: 'Bitte den Bereich unter dem Waschbecken freiräumen.', d: 2, from: 9, to: 12, ask: true, by: manager,
+          who: [[mia, haupt.units['WE 04']!, 'pending']] },
+        { ticket: 2, b: haupt, title: 'Feuchtigkeit begutachten', contractor: 'Feuchte & Bau Gutachten', d: 3, from: 13, to: 15, ask: true, by: manager,
+          who: [[clara, haupt.units['WE 05']!, 'declined', 'Nur vormittags möglich, ab Donnerstag ganztags']] },
+        { ticket: 6, b: linden, title: 'Heizung prüfen', contractor: 'Wärme & Co. KG', d: 1, from: 8, to: 10, ask: true, by: caretaker,
+          who: [[deniz, linden.units['WE 03']!, 'accepted']] },
+        { ticket: 1, b: haupt, title: 'Treppenhauslicht 2. OG tauschen', contractor: 'Hannes Hausmeister', d: 1, from: 10, to: 11, ask: false, by: caretaker, who: [] },
+        { ticket: 8, b: muehle, title: 'Notbeleuchtung Keller prüfen', contractor: 'Elektro Petersen', note: 'Der Keller wird für ca. 1 Stunde ohne Licht sein.', d: 4, from: 14, to: 15, ask: false, by: caretaker,
+          who: [[fatma, muehle.units['WE 05']!, 'pending']] },
+        { b: linden, title: 'Rauchmelder-Wartung', contractor: 'Brandschutz Nord', note: 'Alle Wohnungen – bitte Zugang ermöglichen oder Schlüssel beim Hausmeister hinterlegen.', d: 6, from: 8, to: 12, ask: true, by: manager,
+          who: [[deniz, linden.units['WE 03']!, 'accepted'], [emil, linden.units['WE 07']!, 'pending']] },
+      ];
+      for (const a of appts) {
+        const [r] = await tx`insert into appointments (org_id, building_id, ticket_id, title, contractor, note, starts_at, ends_at, needs_confirmation, created_by)
+          values (${orgId}, ${a.b.id}, ${a.ticket === undefined ? null : ticketIds[a.ticket]!}, ${a.title}, ${a.contractor ?? null}, ${a.note ?? null},
+                  ${workday(a.d, a.from)}, ${workday(a.d, a.to)}, ${a.ask}, ${a.by}) returning id`;
+        for (const [uid, unit, resp, note] of a.who) {
+          await tx`insert into appointment_participants (appointment_id, org_id, user_id, unit_id, response, response_note, responded_at, response_via, notified_at)
+            values (${r!.id}, ${orgId}, ${uid}, ${unit}, ${resp}, ${note ?? null}, ${resp === 'pending' ? null : new Date(Date.now() - 5 * 3600_000)},
+                    ${resp === 'pending' ? null : 'link'}, ${new Date(Date.now() - 20 * 3600_000)})`;
+        }
+      }
+      await tx`insert into notifications (org_id, user_id, kind, title, body, link)
+        values (${orgId}, ${mia}, 'appt.request', 'Terminanfrage: Sanitär: Wasserhahn reparieren', 'Passt Ihnen der Termin?', '/termine')`;
 
       // ---------------------------------------------------------- Zweite Verwaltung (Testphase) – zeigt die Trennung
       const [o2] = await tx`insert into organizations (name, status, trial_ends_at, contact_email)
