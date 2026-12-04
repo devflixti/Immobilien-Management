@@ -61,8 +61,17 @@ Einzige Voraussetzung ist **[Docker Desktop](https://www.docker.com/products/doc
 | System | Datei im Repo doppelklicken |
 |---|---|
 | Windows | **`Hauslotse starten (Windows).bat`** |
-| macOS | **`Hauslotse starten (Mac).command`** (beim ersten Mal: Rechtsklick → *Öffnen*) |
+| macOS | **`Hauslotse starten (Mac).command`** (beim ersten Mal freigeben, siehe unten) |
 | Linux | `./"Hauslotse starten (Mac).command"` im Terminal |
+
+**macOS meldet beim ersten Mal „nicht geöffnet“?** Das passiert bei Dateien aus dem Internet (z. B. ZIP-Download), weil das Skript nicht bei Apple registriert ist. Einmalig freigeben:
+
+1. Im Hinweis auf **Fertig** klicken (nicht in den Papierkorb legen).
+2. **Systemeinstellungen → Datenschutz & Sicherheit** öffnen und ganz nach unten scrollen.
+3. Bei „Hauslotse starten (Mac).command wurde blockiert …“ auf **Dennoch öffnen** klicken und mit Passwort oder Touch ID bestätigen.
+4. Die Datei erneut doppelklicken und im nächsten Hinweis **Öffnen** wählen. Ab dann startet sie ohne Rückfrage.
+
+Wer das Repository mit GitHub Desktop klont statt als ZIP lädt, bekommt den Hinweis gar nicht.
 
 Das Skript startet Docker Desktop bei Bedarf, baut Hauslotse, legt Datenbank und Demo-Daten an und öffnet **http://localhost:8088** im Browser. Beim allerersten Mal dauert das einige Minuten, danach Sekunden. Alle E-Mails und SMS landen im Test-Postfach unter **http://localhost:8025**, nichts geht nach draußen. Demo-Konten stehen in der Tabelle unten, das Passwort ist `Demo-Passwort-2026`.
 
